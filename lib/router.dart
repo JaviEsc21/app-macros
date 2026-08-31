@@ -13,6 +13,7 @@ import '../features/home/presentation/dashboard_screen.dart';
 import '../features/diary/presentation/diary_screen.dart';
 import '../features/foods/presentation/foods_screen.dart';
 import '../features/foods/presentation/food_detail_screen.dart';
+import '../features/foods/presentation/food_edit_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
 import '../features/settings/presentation/profile_edit_screen.dart';
 import '../features/settings/presentation/targets_edit_screen.dart';
@@ -55,13 +56,14 @@ void authStateListener(AuthState data, WidgetRef ref) {
             .eq('id', session.user.id)
             .maybeSingle()
             .then((profile) {
-          if (profile == null) {
-            ref.read(authStateProvider.notifier).state = AuthStatus.onboarding;
-          } else {
-            ref.read(authStateProvider.notifier).state =
-                AuthStatus.authenticated;
-          }
-        });
+              if (profile == null) {
+                ref.read(authStateProvider.notifier).state =
+                    AuthStatus.onboarding;
+              } else {
+                ref.read(authStateProvider.notifier).state =
+                    AuthStatus.authenticated;
+              }
+            });
       }
       break;
 
@@ -81,7 +83,8 @@ final routerProvider = Provider<GoRouter>((ref) {
     initialLocation: '/login',
     redirect: (context, state) {
       final isOnboarding = state.matchedLocation == '/onboarding';
-      final isAuthRoute = state.matchedLocation == '/login' ||
+      final isAuthRoute =
+          state.matchedLocation == '/login' ||
           state.matchedLocation == '/register' ||
           state.matchedLocation == '/forgot-password';
 
@@ -131,6 +134,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) {
           final food = state.extra as Food;
           return FoodDetailScreen(food: food);
+        },
+      ),
+      GoRoute(
+        path: '/foods/detail/edit',
+        name: 'foodEdit',
+        builder: (context, state) {
+          final food = state.extra as Food;
+          return FoodEditScreen(food: food);
         },
       ),
 

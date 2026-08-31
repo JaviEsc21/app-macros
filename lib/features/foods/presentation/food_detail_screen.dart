@@ -23,13 +23,16 @@ class FoodDetailScreen extends ConsumerStatefulWidget {
 class _FoodDetailScreenState extends ConsumerState<FoodDetailScreen> {
   late final FoodRepository _foodRepo;
   late final DishRepository _dishRepo;
+  late Food _food;
   bool _isDeleting = false;
 
-  bool get _canDelete => widget.food.source == FoodSource.user;
+  bool get _canDelete => _food.source == FoodSource.user;
+  bool get _canEdit => _food.source == FoodSource.user;
 
   @override
   void initState() {
     super.initState();
+    _food = widget.food;
     _foodRepo = FoodRepository(supabase: Supabase.instance.client);
     _dishRepo = DishRepository(supabase: Supabase.instance.client);
   }
@@ -40,7 +43,8 @@ class _FoodDetailScreenState extends ConsumerState<FoodDetailScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('Eliminar alimento'),
         content: Text(
-            '¿Eliminar "${widget.food.name}"? Esta acción no se puede deshacer.'),
+          '¿Eliminar "${_food.name}"? Esta acción no se puede deshacer.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -48,9 +52,7 @@ class _FoodDetailScreenState extends ConsumerState<FoodDetailScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.redAccent,
-            ),
+            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
             child: const Text('Eliminar'),
           ),
         ],
@@ -64,7 +66,7 @@ class _FoodDetailScreenState extends ConsumerState<FoodDetailScreen> {
   Future<void> _deleteFood() async {
     setState(() => _isDeleting = true);
     try {
-      await _foodRepo.deleteFood(widget.food.id);
+      await _foodRepo.deleteFood(_food.id);
       if (mounted) {
         // Refrescar el listado y volver
         context.pop();
@@ -75,9 +77,8 @@ class _FoodDetailScreenState extends ConsumerState<FoodDetailScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al eliminar: $e')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Error al eliminar: $e')));
       }
     } finally {
       if (mounted) setState(() => _isDeleting = false);
@@ -87,7 +88,7 @@ class _FoodDetailScreenState extends ConsumerState<FoodDetailScreen> {
   Future<void> _showInUseDialog() async {
     var count = 0;
     try {
-      count = (await _dishRepo.getDishesUsingFood(widget.food.id)).length;
+      count = (await _dishRepo.getDishesUsingFood(_food.id)).length;
     } catch (_) {
       count = 0;
     }
@@ -101,9 +102,9 @@ class _FoodDetailScreenState extends ConsumerState<FoodDetailScreen> {
         content: Text(
           count > 0
               ? 'Este alimento está en $count platillos. Debes quitarlo de ellos '
-                  'antes de borrarlo.'
+                    'antes de borrarlo.'
               : 'Este alimento está en uso por uno o más platillos. Debes '
-                  'quitarlo de ellos antes de borrarlo.',
+                    'quitarlo de ellos antes de borrarlo.',
         ),
         actions: [
           TextButton(
@@ -133,14 +134,14 @@ class _FoodDetailScreenState extends ConsumerState<FoodDetailScreen> {
       context,
       mealType: MealType.snack,
       date: selectedDate,
-      initialFood: widget.food,
+      initialFood: _food,
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final food = widget.food;
+    final food = _food;
 
     return Scaffold(
       appBar: AppBar(
@@ -158,12 +159,20 @@ class _FoodDetailScreenState extends ConsumerState<FoodDetailScreen> {
                   : const Icon(Icons.delete_rounded),
               tooltip: 'Eliminar alimento',
             ),
-          IconButton(
-            onPressed: () {
-              // TODO: Editar alimento personal
-            },
-            icon: const Icon(Icons.edit_rounded),
-          ),
+          if (_canEdit)
+            IconButton(
+              onPressed: () async {
+                final updated = await context.push<Food>(
+                  '/foods/detail/edit',
+                  extra: _food,
+                );
+                if (updated != null && mounted) {
+                  setState(() => _food = updated);
+                }
+              },
+              icon: const Icon(Icons.edit_rounded),
+              tooltip: 'Editar alimento',
+            ),
         ],
       ),
       body: SingleChildScrollView(

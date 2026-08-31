@@ -16,35 +16,80 @@ class FoodInUseException implements Exception {
 /// Repositorio unificado para alimentos: CRUD + búsqueda + barcode.
 /// Single Source of Truth: Supabase PostgreSQL.
 class FoodRepository {
-  FoodRepository({
-    required SupabaseClient supabase,
-    OffCacheService? offCache,
-  })  : _supabase = supabase,
-        _offCache = offCache ?? OffCacheService(supabase: supabase);
+  FoodRepository({required SupabaseClient supabase, OffCacheService? offCache})
+    : _supabase = supabase,
+      _offCache = offCache ?? OffCacheService(supabase: supabase);
 
   final SupabaseClient _supabase;
   final OffCacheService _offCache;
 
   /// Guarda un alimento en Supabase. Retorna el ID generado.
   Future<String> saveFood(Food food) async {
-    final result = await _supabase.from('foods').insert({
-      'source': food.source.name,
-      'external_id': food.externalId,
-      'name': food.name,
-      'brand': food.brand,
-      'serving_size_g': food.servingSizeG,
-      'calories_kcal': food.caloriesKcal,
-      'protein_g': food.proteinG,
-      'carbs_g': food.carbsG,
-      'fat_g': food.fatG,
-      'fiber_g': food.fiberG,
-      'sugar_g': food.sugarG,
-      'sodium_mg': food.sodiumMg,
-      'image_url': food.imageUrl,
-      'user_id': _supabase.auth.currentUser?.id,
-    }).select('id').single();
+    final result = await _supabase
+        .from('foods')
+        .insert({
+          'source': food.source.name,
+          'external_id': food.externalId,
+          'name': food.name,
+          'brand': food.brand,
+          'serving_size_g': food.servingSizeG,
+          'calories_kcal': food.caloriesKcal,
+          'protein_g': food.proteinG,
+          'carbs_g': food.carbsG,
+          'fat_g': food.fatG,
+          'fiber_g': food.fiberG,
+          'sugar_g': food.sugarG,
+          'sodium_mg': food.sodiumMg,
+          'image_url': food.imageUrl,
+          'user_id': _supabase.auth.currentUser?.id,
+        })
+        .select('id')
+        .single();
 
     return result['id'] as String;
+  }
+
+  /// Actualiza un alimento del usuario en Supabase.
+  ///
+  /// Solo se escriben las columnas editables por el usuario (name, brand,
+  /// serving_size_g, calories_kcal, protein_g, carbs_g, fat_g, fiber_g,
+  /// sugar_g, sodium_mg y category). Los metadatos de origen se PRESERVAN:
+  /// source, external_id, image_url y user_id no se incluyen en el UPDATE y el
+  /// filtro `eq('user_id', userId)` garantiza que solo su dueño pueda
+  /// modificarlo. Lanza [StateError] si no hay sesión.
+  ///
+  /// Si el UPDATE afecta 0 filas (p.ej. un alimento no persistido en la BD que
+  /// llega con id temporal `fatsecret_*` y source user) lanza [StateError]
+  /// 'Alimento no encontrado': la UI lo muestra como error en vez de dar un
+  /// falso éxito.
+  Future<void> updateFood(Food food) async {
+    final userId = _supabase.auth.currentUser?.id;
+    if (userId == null) {
+      throw StateError('No autenticado');
+    }
+
+    final rows = await _supabase
+        .from('foods')
+        .update({
+          'name': food.name,
+          'brand': food.brand,
+          'serving_size_g': food.servingSizeG,
+          'calories_kcal': food.caloriesKcal,
+          'protein_g': food.proteinG,
+          'carbs_g': food.carbsG,
+          'fat_g': food.fatG,
+          'fiber_g': food.fiberG,
+          'sugar_g': food.sugarG,
+          'sodium_mg': food.sodiumMg,
+          'category': food.category,
+        })
+        .eq('id', food.id)
+        .eq('user_id', userId)
+        .select();
+
+    if (rows.isEmpty) {
+      throw StateError('Alimento no encontrado');
+    }
   }
 
   /// Elimina un alimento del usuario.
