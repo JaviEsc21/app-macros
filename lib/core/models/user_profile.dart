@@ -1,4 +1,4 @@
-/// Modelo de perfil de usuario (mock por ahora, se conectará a Supabase después).
+/// Modelo de perfil de usuario (persistido en `profiles` de Supabase).
 class UserProfile {
   const UserProfile({
     required this.id,
@@ -13,6 +13,38 @@ class UserProfile {
     this.macroSplit = const MacroSplit.defaultSplit(),
   });
 
+  /// Convierte una fila de `profiles` (snake_case de Supabase) al modelo.
+  ///
+  /// `sex`/`activity_level`/`goal` se parsean por `.name` con fallback;
+  /// `birth_date` es una fecha 'YYYY-MM-DD' (sin hora); `macro_split` es un
+  /// JSONB con `protein_g_per_kg`/`fat_g_per_kg`.
+  factory UserProfile.fromJson(Map<String, dynamic> json) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return UserProfile(
+      id: json['id'] as String,
+      email: json['email'] as String? ?? '',
+      fullName: json['full_name'] as String?,
+      sex: Sex.values.firstWhere(
+        (s) => s.name == json['sex'],
+        orElse: () => Sex.male,
+      ),
+      birthDate: DateTime.tryParse(json['birth_date'] as String? ?? '') ?? today,
+      heightCm: (json['height_cm'] as num?)?.toDouble() ?? 0,
+      activityLevel: ActivityLevel.values.firstWhere(
+        (a) => a.name == json['activity_level'],
+        orElse: () => ActivityLevel.moderate,
+      ),
+      goal: Goal.values.firstWhere(
+        (g) => g.name == json['goal'],
+        orElse: () => Goal.maintain,
+      ),
+      macroSplit: json['macro_split'] is Map<String, dynamic>
+          ? MacroSplit.fromMap(json['macro_split'] as Map<String, dynamic>)
+          : const MacroSplit.defaultSplit(),
+    );
+  }
+
   final String id;
   final String email;
   final String? fullName;
@@ -24,15 +56,7 @@ class UserProfile {
   final double? targetWeightKg;
   final MacroSplit macroSplit;
 
-  int get age {
-    final now = DateTime.now();
-    int age = now.year - birthDate.year;
-    if (now.month < birthDate.month ||
-        (now.month == birthDate.month && now.day < birthDate.day)) {
-      age--;
-    }
-    return age;
-  }
+  int get age => birthDate.ageYears;
 
   UserProfile copyWith({
     String? fullName,
@@ -56,6 +80,18 @@ class UserProfile {
       targetWeightKg: targetWeightKg ?? this.targetWeightKg,
       macroSplit: macroSplit ?? this.macroSplit,
     );
+  }
+}
+
+/// Edad en años cumplidos a partir de una fecha de nacimiento.
+extension AgeOnDateTime on DateTime {
+  int get ageYears {
+    final now = DateTime.now();
+    int age = now.year - year;
+    if (now.month < month || (now.month == month && now.day < day)) {
+      age--;
+    }
+    return age;
   }
 }
 
@@ -104,6 +140,15 @@ class MacroSplit {
   const MacroSplit.defaultSplit()
       : proteinGPerKg = 2.0,
         fatGPerKg = 1.0;
+
+  /// Convierte un map JSONB de `macro_split` a [MacroSplit]. Los valores
+  /// faltantes/deformados caen a los defaults (2.0/1.0).
+  factory MacroSplit.fromMap(Map<String, dynamic> map) {
+    return MacroSplit(
+      proteinGPerKg: (map['protein_g_per_kg'] as num?)?.toDouble() ?? 2.0,
+      fatGPerKg: (map['fat_g_per_kg'] as num?)?.toDouble() ?? 1.0,
+    );
+  }
 
   /// Gramos de proteína por kg de peso (rango típico: 1.6–2.2)
   final double proteinGPerKg;

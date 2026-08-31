@@ -196,6 +196,24 @@ class MealLogRepository {
     }
   }
 
+  /// Actualiza (upsert) las metas diarias del usuario. Envío inverso de
+  /// [getDailyTargets]. Si no hay sesión lanza [StateError]; los errores de
+  /// red/RLS se relanzan tal cual (el llamador decide cómo mostrarlos).
+  Future<void> updateDailyTargets(DailyTargets targets) async {
+    final userId = _supabase.auth.currentUser?.id;
+    if (userId == null) throw StateError('No autenticado');
+
+    await _supabase.from('daily_targets').upsert({
+      'user_id': userId,
+      'target_calories_kcal': targets.targetCaloriesKcal,
+      'target_protein_g': targets.targetProteinG,
+      'target_carbs_g': targets.targetCarbsG,
+      'target_fat_g': targets.targetFatG,
+      'bmr_kcal': targets.bmrKcal,
+      'tdee_kcal': targets.tdeeKcal,
+    });
+  }
+
   // ─── Parsing / helpers ───
 
   MealEntry _rowToMealEntry(

@@ -1,0 +1,233 @@
+import 'package:app_macros/core/models/user_profile.dart';
+import 'package:app_macros/core/models/weight_entry.dart';
+import 'package:app_macros/features/diary/domain/diary_providers.dart';
+import 'package:app_macros/features/settings/domain/profile_providers.dart';
+import 'package:app_macros/features/settings/presentation/targets_edit_screen.dart';
+import 'package:app_macros/features/weight/domain/weight_providers.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../helpers/fake_meal_log_repository.dart';
+import '../../helpers/fake_profile_repository.dart';
+import '../../helpers/fake_weight_repository.dart';
+
+/// Pantalla "Objetivos" (widget) con repos fakes inyectados.
+void main() {
+  late FakeProfileRepository profileRepo;
+  late FakeWeightRepository weightRepo;
+  late FakeMealLogRepository mealRepo;
+
+  UserProfile profile() => UserProfile(
+        id: 'user-123',
+        email: 'test@example.com',
+        fullName: 'Ana',
+        sex: Sex.female,
+        birthDate: DateTime(1990, 5, 20),
+        heightCm: 165.0,
+        activityLevel: ActivityLevel.moderate,
+        goal: Goal.maintain,
+        macroSplit: const MacroSplit.defaultSplit(),
+      );
+
+  Widget buildScreen() {
+    return ProviderScope(
+      overrides: [
+        profileRepositoryProvider.overrideWithValue(profileRepo),
+        weightRepositoryProvider.overrideWithValue(weightRepo),
+        mealLogRepositoryProvider.overrideWithValue(mealRepo),
+      ],
+      child: const MaterialApp(
+        home: TargetsEditScreen(),
+      ),
+    );
+  }
+
+  setUp(() {
+    profileRepo = FakeProfileRepository();
+    weightRepo = FakeWeightRepository();
+    mealRepo = FakeMealLogRepository();
+  });
+
+  testWidgets('muestra los campos de peso y altura cargados', (tester) async {
+    _setTallViewport(tester);
+    profileRepo.profile = profile();
+    weightRepo.entries = [
+      WeightEntry(
+        id: 'w-1',
+        weightKg: 70.5,
+        source: 'manual',
+        loggedAt: DateTime(2026, 8, 1),
+      ),
+    ];
+
+    await tester.pumpWidget(buildScreen());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Objetivos'), findsOneWidget);
+    expect(find.textContaining('70.5'), findsOneWidget);
+    expect(find.textContaining('165.0'), findsOneWidget);
+  });
+
+  testWidgets('sin registro de peso muestra el hint y default 70', (tester) async {
+    _setTallViewport(tester);
+    profileRepo.profile = profile();
+
+    await tester.pumpWidget(buildScreen());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sin registro de peso'), findsOneWidget);
+    expect(find.textContaining('70.0'), findsOneWidget);
+  });
+
+  testWidgets('guardar recalcula, persiste y muestra SnackBar', (tester) async {
+    _setTallViewport(tester);
+    profileRepo.profile = profile();
+    weightRepo.entries = [
+      WeightEntry(
+        id: 'w-1',
+        weightKg: 70.5, // original
+        source: 'manual',
+        loggedAt: DateTime(2026, 8, 1),
+      ),
+    ];
+
+    await tester.pumpWidget(buildScreen());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+
+    // Se recalcularon y persistieron las metas (no nulas).
+    expect(mealRepo.updateTargetsCount, 1);
+    final targets = mealRepo.lastUpdatedTargets;
+    expect(targets, isNotNull);
+    expect(targets!.targetCaloriesKcal, greaterThan(0));
+    expect(targets.targetProteinG, greaterThan(0));
+
+    // El perfil se actualizó (altura/actividad/objetivo/macros).
+    expect(profileRepo.updateCount, 1);
+    expect(profileRepo.lastHeightCm, 165.0);
+    expect(profileRepo.lastActivityLevel, ActivityLevel.moderate);
+    expect(profileRepo.lastGoal, Goal.maintain);
+
+    // Con registro previo y sin editar el peso: no se registra otro weight_log.
+    expect(weightRepo.addManualCount, 0);
+
+    expect(find.text('Objetivos actualizados'), findsOneWidget);
+  });
+
+  testWidgets('sin registro de peso y sin editar: NO registra weight_log',
+      (tester) async {
+    _setTallViewport(tester);
+    profileRepo.profile = profile();
+    // Sin registro previo (default 70.0 ≠ null de carga) pero el usuario NO
+    // toca el campo de peso → no debe persistir un peso ficticio.
+    weightRepo.entries = [];
+
+    await tester.pumpWidget(buildScreen());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+
+    expect(weightRepo.addManualCount, 0);
+    expect(find.text('Objetivos actualizados'), findsOneWidget);
+  });
+
+  testWidgets('sin registro y el usuario edita el peso: registra el editado',
+      (tester) async {
+    _setTallViewport(tester);
+    profileRepo.profile = profile();
+    weightRepo.entries = [];
+
+    await tester.pumpWidget(buildScreen());
+    await tester.pumpAndSettle();
+
+    // Editar el campo de peso (primer TextFormField) a 75.0 kg.
+    await tester.enterText(find.byType(TextFormField).at(0), '75.0');
+    await tester.pump();
+
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+
+    expect(weightRepo.addManualCount, 1);
+    expect(weightRepo.lastAddedWeightKg, 75.0);
+    expect(find.text('Objetivos actualizados'), findsOneWidget);
+  });
+
+  testWidgets('no desborda a 360dp de ancho', (tester) async {
+    // Viewport angosto realista: un overflow horizontal aquí lanza excepción
+    // de render y hace fallar el test.
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    profileRepo.profile = profile();
+    weightRepo.entries = [
+      WeightEntry(
+        id: 'w-1',
+        weightKg: 70.5,
+        source: 'manual',
+        loggedAt: DateTime(2026, 8, 1),
+      ),
+    ];
+
+    await tester.pumpWidget(buildScreen());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Objetivos'), findsOneWidget);
+  });
+
+  testWidgets('error al guardar muestra "No se pudo guardar"', (tester) async {
+    _setTallViewport(tester);
+    profileRepo.profile = profile();
+    weightRepo.entries = [
+      WeightEntry(
+        id: 'w-1',
+        weightKg: 70.5,
+        source: 'manual',
+        loggedAt: DateTime(2026, 8, 1),
+      ),
+    ];
+    profileRepo.failUpdate = true;
+
+    await tester.pumpWidget(buildScreen());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No se pudo guardar'), findsOneWidget);
+  });
+
+  testWidgets('error al guardar metas diarias muestra "No se pudo guardar"',
+      (tester) async {
+    _setTallViewport(tester);
+    profileRepo.profile = profile();
+    weightRepo.entries = [
+      WeightEntry(
+        id: 'w-1',
+        weightKg: 70.5,
+        source: 'manual',
+        loggedAt: DateTime(2026, 8, 1),
+      ),
+    ];
+    mealRepo.failUpdateTargets = true;
+
+    await tester.pumpWidget(buildScreen());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No se pudo guardar'), findsOneWidget);
+  });
+}
+
+/// Hace visible todo el contenido del scroll fijando un viewport alto.
+void _setTallViewport(WidgetTester tester) {
+  tester.view.physicalSize = const Size(800, 3000);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+}

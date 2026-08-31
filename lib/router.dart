@@ -14,6 +14,8 @@ import '../features/diary/presentation/diary_screen.dart';
 import '../features/foods/presentation/foods_screen.dart';
 import '../features/foods/presentation/food_detail_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
+import '../features/settings/presentation/profile_edit_screen.dart';
+import '../features/settings/presentation/targets_edit_screen.dart';
 import '../features/scanner/presentation/scanner_screen.dart';
 import '../features/scanner/presentation/food_preview_screen.dart';
 import '../features/scanner/domain/ocr_parsed_nutrition.dart';
@@ -191,6 +193,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/weight',
         name: 'weight',
         builder: (context, state) => const WeightScreen(),
+      ),
+
+      // ─── Ajustes: Mi perfil y Objetivos (fuera del shell) ───
+      GoRoute(
+        path: '/settings/profile',
+        name: 'profileEdit',
+        builder: (context, state) => const ProfileEditScreen(),
+      ),
+      GoRoute(
+        path: '/settings/targets',
+        name: 'targetsEdit',
+        builder: (context, state) => const TargetsEditScreen(),
       ),
 
       // ─── Garmin (fuera del shell, full-screen) ───

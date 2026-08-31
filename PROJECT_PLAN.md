@@ -2,7 +2,7 @@
 
 > **Documento maestro de planificación y arquitectura.**
 > Última actualización: 2026-08-30
-> Estado: **Fase 5 EN PAUSA EXTERNA (2026-08-30).** Garmin suspendió el programa de desarrolladores (sin fecha de reapertura): la tarea 5.1 queda **bloqueada externamente** y el peso se registra de forma **manual** (báscula Garmin Index 2). Nueva decisión **D8** implementada y completa — **"Calorías gastadas del día"**: registro manual activo, preparada para fuente Garmin (Vívosmart 5) futura. **182/182 tests verdes** (refactor UI del Diario a lista plana + gastadas en el resumen §8.3f + dashboard materializado con datos reales §8.7).
+> Estado: **Fase 5 EN PAUSA EXTERNA (2026-08-30).** Garmin suspendió el programa de desarrolladores (sin fecha de reapertura): la tarea 5.1 queda **bloqueada externamente** y el peso se registra de forma **manual** (báscula Garmin Index 2). Nueva decisión **D8** implementada y completa — **"Calorías gastadas del día"**: registro manual activo, preparada para fuente Garmin (Vívosmart 5) futura. **211/211 tests verdes** (refactor UI del Diario a lista plana + gastadas en el resumen §8.3f + dashboard materializado con datos reales §8.7 + edición de "Mi perfil" y "Objetivos" desde Ajustes §8.8). Repo git con commit inicial `ec70b7c` (working tree limpio).
 
 ---
 
@@ -908,6 +908,25 @@ Leyenda: ⬜ no iniciado · 🟡 en curso/bloqueado · ⛔ bloqueado externament
 
 **Review (2026-08-30):** revisión independiente → **APROBADO CON CORRECCIONES**, todas aplicadas: (1) **[MAYOR]** overflow de layout en la fila de comidas (anchos fijos 336px > ~284px disponibles en 360dp) → adoptado patrón `Expanded`+ellipsis del diario (`_MealEntryTile`); (2) **[MEDIO]** doble spinner en loading unificado a uno solo (la lista oculta el suyo); (3) **[MEDIO]** header mostraba `DateTime.now()` mientras los datos seguían la fecha seleccionada → ahora usa `selectedDate`; (4) **[MENOR]** copy del balance estandarizado ('X kcal restantes'/'X kcal de más', verde neón). El mallado del anillo documentado como decisión compartida con el diario.
 
+### 8.8 Progreso — Ajustes: edición de "Mi perfil" y "Objetivos"
+
+**Estado (2026-08-30):** ✅ COMPLETADO — **211/211 tests verdes** (+21 de esta iteración, −0), `flutter analyze --fatal-infos` 0 errores (15 infos de estilo preexistentes ajenas, 0 nuevas en archivos tocados).
+
+**Contexto:** `settings_screen.dart` tenía 4 TODOs vacíos. Esta iteración materializa los dos primeros: **"Mi perfil"** (nombre, sexo, fecha de nacimiento) y **"Objetivos"** (peso, altura, actividad, objetivo, macros g/kg) — ambas pantallas editables que persisten a `profiles`/`daily_targets`/`weight_logs`. Los TODOs restantes (Tema, Exportar) siguen pendientes.
+
+| # | Aspecto | Estado | Notas |
+|---|---------|--------|-------|
+| SET-1 | `ProfileRepository` | ✅ | `lib/features/settings/data/profile_repository.dart`: `getProfileRow`/`get`/`update` sobre `profiles` con `id` explícito (RLS), `birth_date` en 'YYYY-MM-DD', `macro_split` JSONB (`MacroSplit.toMap`). `Provider` para overrides en tests |
+| SET-2 | `UserProfile.fromJson` + `MacroSplit.fromMap` | ✅ | Parseo por `.name` con fallbacks; `birth_date` `DateTime.tryParse` con fallback hoy; `fromMap` con defaults 2.0/1.0. Fallbacks a datos falsos (height 0, age 0) aceptados como decisión defensiva: `canSave` de Objetivos bloquea altura < 50 y el onboarding siempre setea estos campos |
+| SET-3 | Providers | ✅ | `profileRepositoryProvider`, `userProfileProvider` (FutureProvider), `targetsEditDataProvider` (perfil + `latestWeightProvider`; `StateError` si no hay perfil) en `lib/features/settings/domain/profile_providers.dart` |
+| SET-4 | Pantalla Mi perfil | ✅ | `profile_edit_screen.dart`: carga `userProfileProvider`, campos Nombre/Sexo/Fecha con datepicker (es_MX, 1920→hoy−18), guarda con `update` + invalidate + SnackBar 'Perfil actualizado'/'No se pudo guardar' + `context.pop()` |
+| SET-5 | Pantalla Objetivos | ✅ | `targets_edit_screen.dart`: carga perfil+peso, hint 'Sin registro de peso' si no hay, recálculo **en vivo** con Mifflin-St Jeor (mismo patrón del onboarding), presets (Alto P/Equilibrado/Bajo carb/Alto carb). Guardado en 6 pasos: peso→`addManual` SOLO si el usuario editó el campo y cambió el valor; `calculateAll` con `profile.age`; `update` del perfil; `updateDailyTargets` (nuevo upsert en `MealLogRepository`); invalidates (`userProfileProvider`, `dailyTargetsProvider`, `latestWeightProvider`/`weightHistoryProvider`); SnackBar + pop |
+| SET-6 | Widgets compartidos | ✅ | Copiados del onboarding hechos **públicos** (sin refactorizar onboarding): `NumberField`, `SexBirthDateField` (reusa extensión `AgeOnDateTime.ageYears` — DRY con `UserProfile.age`), `ActivityGoalSelector`, `MacroSummaryCard`, `MacroColumn`, `GKgSlider`, `MacroCalcDisplay`, `PresetChip` |
+| SET-7 | Rutas | ✅ | `/settings/profile` y `/settings/targets` fuera del ShellRoute (patrón `/weight`), navegación desde `settings_screen.dart` vía `context.push` |
+| SET-8 | Tests | ✅ | 21 nuevos: `profile_repository_test.dart` (7), `user_profile_test.dart` (6, no existía), `profile_edit_screen_test.dart` (4), `targets_edit_screen_test.dart` (4). Helper `test/helpers/fake_profile_repository.dart` + flags `failUpdate`/`failUpdateTargets` en fakes |
+
+**Review (2026-08-30):** revisión independiente → **APROBADO CON CORRECCIONES**, todas aplicadas: (1) **[MAYOR]** overflow horizontal a 360dp en `GKgSlider` y `MacroCalcDisplay` (desbordes de 46px y 188px, verificados empíricamente) → `Expanded`+`Flexible` con `TextOverflow.ellipsis` + test de overflow a 360dp; (2) **[ALTO]** se persistía un `weight_log` ficticio de 70.0 kg cuando el usuario no tenía registro y no tocaba el campo → flag `weightEdited` en `TargetsEditState` (solo se registra si el usuario editó el peso y el valor final difiere del cargado); (3) **[MEDIO]** stale data con `ref.listen` y providers no-autoDispose (guard `prev.value != null` impedía refrescar tras invalidaciones externas) → `StateNotifierProvider.autoDispose` local + repoblar si el estado NO está `dirty`; (4) **[MEDIO]** lógica de edad duplicada entre `UserProfile.age` y el datepicker → `extension AgeOnDateTime.ageYears` reutilizada; (5) **[MENOR]** comentario de cabecera obsoleto ("mock por ahora") actualizado; (6) **[MENOR]** tests de error al guardar ('No se pudo guardar') y de overflow añadidos. **Descartado con justificación:** m3-caret (Flutter no reaplica `initialValue` al rebuild de `TextFormField`). **Pendientes documentados (no bloqueantes):** `targetWeightKg` sin columna en `profiles` ni campo en Mi perfil (gap de producto anotado); fallbacks defensivos M2 aceptados.
+
 ### 8.4 Notas de instalación relevantes (contexto de sesión)
 
 - `winget` existe pero NO está en el PATH de sesiones no interactivas: usar ruta completa `%LOCALAPPDATA%\Microsoft\WindowsApps\winget.exe`.
@@ -921,7 +940,7 @@ Leyenda: ⬜ no iniciado · 🟡 en curso/bloqueado · ⛔ bloqueado externament
 - **Riverpod quedó en 2.6.1** (v3 disponible pero no resuelta por el solver con este SDK). API estable v2; evaluar migración a v3 más adelante.
 - **Lección de los tests SQL**: `NOW()` es constante dentro de una transacción — cualquier test que verifique `updated_at` debe usar sentencias independientes, no un solo bloque `DO`.
 - El primer `flutter build apk --debug` descargó NDK/Build-Tools/Platforms/CMake automáticamente (~6 min). Builds siguientes serán mucho más rápidos.
-- Repo git inicializado localmente pero SIN commits ni remoto aún. Conectar a GitHub cuando el usuario lo decida (el CI correrá entonces).
+- Repo git inicializado y con **commit inicial `ec70b7c`** («Estado inicial: app de macros completa (Fases 1-4 + D8) y dashboard con datos reales», 197 archivos, 2026-08-30). Working tree limpio, sin remoto aún. Conectar a GitHub cuando el usuario lo decida (el CI correrá entonces). Nota H4: `api_config.dart` contiene el secret de FatSecret en cliente — mover a variables de entorno si el repo se hace público.
 
 ### 8.6 Notas técnicas de Fase 2 (leer antes de continuar)
 

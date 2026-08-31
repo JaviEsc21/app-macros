@@ -14,6 +14,13 @@ class FakeMealLogRepository implements MealLogRepository {
   /// Metas diarias simuladas (`null` = usuario sin onboarding).
   DailyTargets? targets;
 
+  /// Conteo de `updateDailyTargets` y últimas metas recibidas.
+  int updateTargetsCount = 0;
+  DailyTargets? lastUpdatedTargets;
+
+  /// Si true, `updateDailyTargets` lanza (para probar el SnackBar de error).
+  bool failUpdateTargets = false;
+
   /// Fechas en las que se pidió el diario (en orden de consulta).
   final List<DateTime> requestedDates = [];
 
@@ -34,6 +41,14 @@ class FakeMealLogRepository implements MealLogRepository {
 
   @override
   Future<DailyTargets?> getDailyTargets() async => targets;
+
+  @override
+  Future<void> updateDailyTargets(DailyTargets targets) async {
+    if (failUpdateTargets) throw StateError('Error de red');
+    updateTargetsCount++;
+    lastUpdatedTargets = targets;
+    this.targets = targets;
+  }
 
   @override
   Future<void> deleteLog(String logId) async {

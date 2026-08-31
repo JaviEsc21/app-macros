@@ -36,7 +36,7 @@ class SettingsScreen extends ConsumerWidget {
               title: 'Mi perfil',
               subtitle: 'Editar datos personales',
               onTap: () {
-                // TODO: Abrir edición de perfil
+                context.push('/settings/profile');
               },
             ),
             _SettingsTile(
@@ -44,7 +44,7 @@ class SettingsScreen extends ConsumerWidget {
               title: 'Objetivos',
               subtitle: 'Calorías y macros objetivo',
               onTap: () {
-                // TODO: Abrir edición de targets
+                context.push('/settings/targets');
               },
             ),
           ],

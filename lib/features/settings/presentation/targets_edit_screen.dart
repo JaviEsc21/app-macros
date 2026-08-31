@@ -1,0 +1,338 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/models/user_profile.dart';
+import '../../../core/services/mifflin_st_jeor.dart';
+import '../../diary/domain/diary_providers.dart';
+import '../../weight/domain/weight_providers.dart';
+import '../domain/profile_providers.dart';
+import '../domain/settings_edit_state.dart';
+import 'widgets/shared_form_widgets.dart';
+import 'widgets/shared_macro_widgets.dart';
+
+/// StateNotifierProvider local (autoDispose) de la edición de objetivos. Se
+/// arranca con valores por defecto y se puebla cuando cargan los datos; al
+/// salir de la pantalla se descarta (evita stale de sesiones anteriores).
+final targetsEditProvider =
+    StateNotifierProvider.autoDispose<TargetsEditNotifier, TargetsEditState>(
+        (ref) {
+  return TargetsEditNotifier(const TargetsEditState(
+    weightKg: 70.0,
+    heightCm: 170.0,
+    activityLevel: ActivityLevel.moderate,
+    goal: Goal.maintain,
+    macroSplit: MacroSplit.defaultSplit(),
+  ));
+});
+
+class TargetsEditScreen extends ConsumerWidget {
+  const TargetsEditScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final dataAsync = ref.watch(targetsEditDataProvider);
+
+    // Mantener vivo el provider local mientras la pantalla esté montada: con
+    // autoDispose, el `ref.read` del listener se descartaría si nadie lo
+    // observa y el estado cargado se perdería antes de montar el formulario.
+    ref.watch(targetsEditProvider);
+
+    // Repoblar cuando los datos terminan de cargar (o recargan por alguna
+    // invalidación externa), mientras el usuario NO esté editando (dirty).
+    ref.listen(targetsEditDataProvider, (prev, next) {
+      final data = next.valueOrNull;
+      if (data == null) return;
+      if (ref.read(targetsEditProvider).dirty) return;
+      final profile = data.profile;
+      ref.read(targetsEditProvider.notifier).load(
+            weightKg: data.weightKg ?? 70.0,
+            heightCm: profile.heightCm,
+            activityLevel: profile.activityLevel,
+            goal: profile.goal,
+            macroSplit: profile.macroSplit,
+          );
+    });
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Objetivos')),
+      body: dataAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (_, _) =>
+            const Center(child: Text('No se pudo cargar los objetivos')),
+        data: (data) {
+          // `originalWeightKg` = peso cargado real (null si no hay registro).
+          return _TargetsForm(
+            key: ValueKey(data.profile.id),
+            profile: data.profile,
+            originalWeightKg: data.weightKg,
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _TargetsForm extends ConsumerWidget {
+  const _TargetsForm({
+    super.key,
+    required this.profile,
+    required this.originalWeightKg,
+  });
+
+  final UserProfile profile;
+
+  /// Peso cargado originalmente (`null` si el usuario no tiene registro de
+  /// peso). Se usa para decidir si registrar un nuevo `weight_log`.
+  final double? originalWeightKg;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final notifier = ref.read(targetsEditProvider.notifier);
+    final state = ref.watch(targetsEditProvider);
+    final theme = Theme.of(context);
+
+    // Recalcular en vivo (patrón del paso 3 del onboarding).
+    final targets = MifflinStJeor.calculateAll(
+      sex: profile.sex,
+      weightKg: state.weightKg,
+      heightCm: state.heightCm,
+      age: profile.age,
+      activityLevel: state.activityLevel,
+      goal: state.goal,
+      split: state.macroSplit,
+    );
+
+    final weight = state.weightKg;
+    final proteinG = weight * state.macroSplit.proteinGPerKg;
+    final fatG = weight * state.macroSplit.fatGPerKg;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // ─── Peso actual ───
+          if (originalWeightKg == null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                'Sin registro de peso',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          NumberField(
+            label: 'Peso actual',
+            unit: 'kg',
+            value: state.weightKg,
+            min: 20,
+            max: 300,
+            decimals: 1,
+            onChanged: notifier.setWeight,
+          ),
+          const SizedBox(height: 24),
+          NumberField(
+            label: 'Altura',
+            unit: 'cm',
+            value: state.heightCm,
+            min: 50,
+            max: 250,
+            decimals: 1,
+            onChanged: notifier.setHeight,
+          ),
+          const SizedBox(height: 32),
+          ActivityGoalSelector(
+            activityLevel: state.activityLevel,
+            goal: state.goal,
+            onActivityLevelChanged: notifier.setActivityLevel,
+            onGoalChanged: notifier.setGoal,
+          ),
+          const SizedBox(height: 32),
+
+          // ─── Macros por kilo ───
+          MacroSummaryCard(
+            proteinG: proteinG,
+            carbsG: targets.targetCarbsG,
+            fatG: fatG,
+            targetKcal: targets.targetCaloriesKcal,
+          ),
+          const SizedBox(height: 24),
+          GKgSlider(
+            label: 'Proteína',
+            value: state.macroSplit.proteinGPerKg,
+            grams: proteinG,
+            color: theme.colorScheme.error,
+            min: 1.0,
+            max: 3.0,
+            onChanged: notifier.setProteinGPerKg,
+          ),
+          const SizedBox(height: 16),
+          GKgSlider(
+            label: 'Grasa',
+            value: state.macroSplit.fatGPerKg,
+            grams: fatG,
+            color: theme.colorScheme.tertiary,
+            min: 0.5,
+            max: 1.5,
+            onChanged: notifier.setFatGPerKg,
+          ),
+          const SizedBox(height: 16),
+          MacroCalcDisplay(
+            label: 'Carbohidratos',
+            grams: targets.targetCarbsG,
+            color: Colors.orange,
+          ),
+          const SizedBox(height: 24),
+
+          // ─── Presets ───
+          Text(
+            'Presets',
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              PresetChip(
+                label: 'Alto P (2.2/0.8)',
+                onTap: () => notifier.setMacros(
+                  const MacroSplit(proteinGPerKg: 2.2, fatGPerKg: 0.8),
+                ),
+              ),
+              PresetChip(
+                label: 'Equilibrado (2.0/1.0)',
+                onTap: () => notifier.setMacros(
+                  const MacroSplit(proteinGPerKg: 2.0, fatGPerKg: 1.0),
+                ),
+              ),
+              PresetChip(
+                label: 'Bajo carb (1.8/1.2)',
+                onTap: () => notifier.setMacros(
+                  const MacroSplit(proteinGPerKg: 1.8, fatGPerKg: 1.2),
+                ),
+              ),
+              PresetChip(
+                label: 'Alto carb (1.6/0.8)',
+                onTap: () => notifier.setMacros(
+                  const MacroSplit(proteinGPerKg: 1.6, fatGPerKg: 0.8),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 40),
+
+          _SaveTargetsButton(
+            profile: profile,
+            originalWeightKg: originalWeightKg,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SaveTargetsButton extends ConsumerStatefulWidget {
+  const _SaveTargetsButton({
+    required this.profile,
+    required this.originalWeightKg,
+  });
+
+  final UserProfile profile;
+  final double? originalWeightKg;
+
+  @override
+  ConsumerState<_SaveTargetsButton> createState() => _SaveTargetsButtonState();
+}
+
+class _SaveTargetsButtonState extends ConsumerState<_SaveTargetsButton> {
+  bool _saving = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(targetsEditProvider);
+    final canSave = state.canSave && !_saving;
+
+    return SizedBox(
+      width: double.infinity,
+      child: FilledButton(
+        onPressed: canSave ? () => _save(state) : null,
+        child: _saving
+            ? const SizedBox(
+                height: 20,
+                width: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+            : const Text('Guardar'),
+      ),
+    );
+  }
+
+  Future<void> _save(TargetsEditState state) async {
+    setState(() => _saving = true);
+    try {
+      // Solo registra un weight_log si el usuario editó el campo Y el valor
+      // final difiere del cargado (nunca un peso ficticio sin editar).
+      final weightChanged = state.weightEdited &&
+          state.weightKg != widget.originalWeightKg;
+
+      // 1. Persistir nuevo peso si cambió (o no había registro).
+      if (weightChanged) {
+        await ref
+            .read(weightRepositoryProvider)
+            .addManual(state.weightKg, DateTime.now());
+      }
+
+      // 2. Recalcular con Mifflin-St Jeor.
+      final targets = MifflinStJeor.calculateAll(
+        sex: widget.profile.sex,
+        weightKg: state.weightKg,
+        heightCm: state.heightCm,
+        age: widget.profile.age,
+        activityLevel: state.activityLevel,
+        goal: state.goal,
+        split: state.macroSplit,
+      );
+
+      // 3. Actualizar perfil.
+      await ref.read(profileRepositoryProvider).update(
+            heightCm: state.heightCm,
+            activityLevel: state.activityLevel,
+            goal: state.goal,
+            macroSplit: state.macroSplit,
+          );
+
+      // 4. Actualizar metas diarias.
+      await ref.read(mealLogRepositoryProvider).updateDailyTargets(targets);
+
+      // 5. Invalidar providers.
+      ref.invalidate(userProfileProvider);
+      ref.invalidate(dailyTargetsProvider);
+      if (weightChanged) {
+        ref.invalidate(latestWeightProvider);
+        ref.invalidate(weightHistoryProvider);
+      }
+
+      // 6. Feedback y cierre.
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Objetivos actualizados')),
+      );
+      context.pop();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo guardar')),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+}
