@@ -951,7 +951,7 @@ Leyenda: ⬜ no iniciado · 🟡 en curso/bloqueado · ⛔ bloqueado externament
 
 **Estado (2026-08-30):** ✅ COMPLETADO — **255/255 tests verdes** (+15 desde 240), `flutter analyze --fatal-infos` 0 errores (15 infos baseline ajenas, 0 nuevas).
 
-**Contexto / hallazgo:** el TODO de `food_detail_screen.dart:163` («Editar alimento personal») quedó saldado. La exploración previa corrigió una premisa: `mock_foods.dart` ya era **código muerto** (sin imports) y los alimentos personales **ya se persisten en Supabase** (tabla `foods`, `saveFood` desde `food_preview_screen`). Por eso la edición se implementó sobre la BD real, no sobre el catálogo mock.
+**Contexto / hallazgo:** el TODO de `food_detail_screen.dart:163` («Editar alimento personal») quedó saldado. La exploración previa corrigió una premisa: `mock_foods.dart` ya era **código muerto** (sin imports) y los alimentos personales **ya se persisten en Supabase** (tabla `foods`, `saveFood` desde `food_preview_screen`). Por eso la edición se implementó sobre la BD real, no sobre el catálogo mock. **Limpieza asociada:** `mock_foods.dart` eliminado (y con él el enum `FoodCategory` huérfano con `foodIds`); README reescrito (plantilla → documento real) y `description` de `pubspec.yaml` corregida.
 
 | # | Aspecto | Estado | Notas |
 |---|---------|--------|-------|
