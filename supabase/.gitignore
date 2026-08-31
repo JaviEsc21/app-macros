@@ -1,0 +1,9 @@
+# Supabase local development artifacts. NEVER commit:
+#   - .temp/  (local ecosystem: service_role keys, edge runtime, docker volumes)
+#   - Jawn/Edge Functions caches
+#   - local signing keys
+# Service/secret keys viven en variables de entorno de la Edge Function
+# (Deno.env.get), NUNCA hardcodeados en el repo.
+.temp/
+.temp/*
+**.temp/**
