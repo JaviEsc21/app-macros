@@ -11,6 +11,12 @@ class FakeMealLogRepository implements MealLogRepository {
   /// Entradas por día calendario local.
   Map<DateTime, List<MealEntry>> entriesByDate = {};
 
+  /// Todas las entradas del usuario (para `getAll`, usado en exportación).
+  List<MealEntry> allEntries = [];
+
+  /// Si true, `getAll` lanza un error (para probar la exportación fallida).
+  bool failGetAll = false;
+
   /// Metas diarias simuladas (`null` = usuario sin onboarding).
   DailyTargets? targets;
 
@@ -37,6 +43,12 @@ class FakeMealLogRepository implements MealLogRepository {
   Future<List<MealEntry>> getLogsForDate(DateTime date) async {
     requestedDates.add(date);
     return List.of(entriesByDate[date] ?? const []);
+  }
+
+  @override
+  Future<List<MealEntry>> getAll() async {
+    if (failGetAll) throw StateError('Error de red');
+    return List.of(allEntries);
   }
 
   @override

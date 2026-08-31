@@ -525,7 +525,7 @@ class DiarySummaryCard extends StatelessWidget {
                 dayDiary.totalCaloriesKcal.toStringAsFixed(0),
                 style: theme.textTheme.headlineMedium?.copyWith(
                   fontWeight: FontWeight.bold,
-                  color: AppColors.calories,
+                  color: AppMacroColors.resolve(context, AppColors.calories),
                 ),
               ),
               Text('kcal consumidas',
@@ -561,8 +561,10 @@ class DiarySummaryCard extends StatelessWidget {
     // Paleta/balance: con datos desconocidos se muestra un placeholder neutral
     // ('… kcal') sin afirmar 0 kcal.
     final headlineColor = remaining == null
-        ? AppColors.calories
-        : (remaining >= 0 ? AppColors.calories : AppColors.error);
+        ? AppMacroColors.resolve(context, AppColors.calories)
+        : (remaining >= 0
+            ? AppMacroColors.resolve(context, AppColors.calories)
+            : AppMacroColors.resolve(context, AppColors.error));
     final balanceText = remaining == null
         ? '… kcal'
         : (remaining >= 0
@@ -570,7 +572,9 @@ class DiarySummaryCard extends StatelessWidget {
             : '${-remaining} kcal de más');
     final balanceColor = remaining == null
         ? theme.colorScheme.onSurfaceVariant
-        : (remaining >= 0 ? AppColors.neonGreen : AppColors.error);
+        : (remaining >= 0
+            ? AppMacroColors.resolve(context, AppColors.neonGreen)
+            : AppMacroColors.resolve(context, AppColors.error));
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16),
@@ -748,6 +752,8 @@ class _MacroProgressBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final progress = target > 0 ? (value / target).clamp(0.0, 1.0) : 0.0;
     final over = target > 0 && value > target;
+    final resolvedColor = AppMacroColors.resolve(context, color);
+    final resolvedError = AppMacroColors.resolve(context, AppColors.error);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -764,7 +770,7 @@ class _MacroProgressBar extends StatelessWidget {
               '${over ? '  ▲' : ''}',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     fontWeight: FontWeight.w600,
-                    color: over ? color : null,
+                    color: over ? resolvedColor : null,
                   ),
             ),
           ],
@@ -775,9 +781,9 @@ class _MacroProgressBar extends StatelessWidget {
           child: LinearProgressIndicator(
             value: progress,
             minHeight: 8,
-            backgroundColor: color.withValues(alpha: 0.15),
+            backgroundColor: resolvedColor.withValues(alpha: 0.15),
             valueColor: AlwaysStoppedAnimation(
-              over ? AppColors.error : color,
+              over ? resolvedError : resolvedColor,
             ),
           ),
         ),
@@ -826,7 +832,8 @@ class _MealEntryTile extends StatelessWidget {
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 20),
-        color: AppColors.error.withValues(alpha: 0.8),
+        color: AppMacroColors.resolve(context, AppColors.error)
+            .withValues(alpha: 0.8),
         child: const Icon(Icons.delete_rounded, color: Colors.white),
       ),
       confirmDismiss: (_) => _confirmDelete(context),
@@ -872,7 +879,7 @@ class _MealEntryTile extends StatelessWidget {
                 textAlign: TextAlign.end,
                 style: theme.textTheme.bodySmall?.copyWith(
                   fontWeight: FontWeight.bold,
-                  color: AppColors.calories,
+                  color: AppMacroColors.resolve(context, AppColors.calories),
                 ),
               ),
             ),
@@ -892,13 +899,14 @@ class _CircleMacro extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final resolvedColor = AppMacroColors.resolve(context, color);
     return Container(
       width: 34,
       height: 34,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: color.withValues(alpha: 0.15),
-        border: Border.all(color: color.withValues(alpha: 0.4), width: 1.2),
+        color: resolvedColor.withValues(alpha: 0.15),
+        border: Border.all(color: resolvedColor.withValues(alpha: 0.4), width: 1.2),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -907,13 +915,13 @@ class _CircleMacro extends StatelessWidget {
               style: TextStyle(
                   fontSize: 8,
                   fontWeight: FontWeight.w800,
-                  color: color,
+                  color: resolvedColor,
                   height: 1)),
           Text(value.toStringAsFixed(0),
               style: TextStyle(
                   fontSize: 9,
                   fontWeight: FontWeight.w700,
-                  color: color,
+                  color: resolvedColor,
                   height: 1.1)),
         ],
       ),

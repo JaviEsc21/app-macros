@@ -10,6 +10,12 @@ class FakeBurnRepository implements BurnLogRepository {
   /// "BD" en memoria: un BurnEntry por día calendario local.
   final Map<DateTime, BurnEntry> burnsByDate = {};
 
+  /// Todas las entradas del usuario (para `getAll`, usado en exportación).
+  List<BurnEntry> allBurns = [];
+
+  /// Si true, `getAll` lanza una excepción (para probar exportación fallida).
+  bool failGetAll = false;
+
   /// Registros de actividad "de serie" devueltos por [getForDate] si no hay
   /// entrada en [burnsByDate]. `null` = sin registro.
   BurnEntry? fixedBurn;
@@ -38,6 +44,14 @@ class FakeBurnRepository implements BurnLogRepository {
       throw const BurnRepoException('No se pudo cargar el gasto del día');
     }
     return burnsByDate[date] ?? fixedBurn;
+  }
+
+  @override
+  Future<List<BurnEntry>> getAll() async {
+    if (failGetAll) {
+      throw const BurnRepoException('No se pudo cargar el historial de gasto');
+    }
+    return List.of(allBurns);
   }
 
   @override

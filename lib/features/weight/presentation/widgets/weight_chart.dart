@@ -125,13 +125,14 @@ class WeightChart extends StatelessWidget {
         LineChartBarData(
           spots: spots,
           isCurved: true,
-          color: AppColors.neonCyan,
+          color: AppMacroColors.macro(context, AppColors.neonCyan, LightColors.neonCyan),
           barWidth: 3,
           isStrokeCapRound: true,
           dotData: FlDotData(show: true),
           belowBarData: BarAreaData(
             show: true,
-            color: AppColors.neonCyan.withValues(alpha: 0.08),
+            color: AppMacroColors.macro(context, AppColors.neonCyan, LightColors.neonCyan)
+                .withValues(alpha: 0.08),
           ),
         ),
       ],

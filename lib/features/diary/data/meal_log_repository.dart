@@ -6,6 +6,20 @@ import '../../../core/models/food.dart';
 import '../../../core/models/meal_entry.dart';
 import '../../../core/services/dish_calculator.dart';
 
+/// Error propio del repositorio del diario alimentario.
+///
+/// Lo lanza [MealLogRepository.getAll] ante errores de red/RLS. Los métodos
+/// que toleran fallos (p.ej. [MealLogRepository.getLogsForDate], usado por el
+/// diario) siguen devolviendo listas vacías sin lanzar.
+class MealLogRepoException implements Exception {
+  const MealLogRepoException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'MealLogRepoException($message)';
+}
+
 /// Repositorio del diario alimentario: CRUD sobre `meal_logs`.
 ///
 /// RLS activo en `meal_logs` (`auth.uid() = user_id`), por lo que TODOS los
@@ -40,53 +54,97 @@ class MealLogRepository {
 
       if (results.isEmpty) return [];
 
-      // Recoger IDs de platillos y alimentos para cargar nombres con IN.
-      final dishIds = results
-          .map((r) => r['dish_id'] as String?)
-          .whereType<String>()
-          .toSet()
+      final names = await _loadNames(results);
+      return results
+          .map((r) => _rowToMealEntry(r, names.dishes, names.foods))
           .toList();
-      final foodIds = results
-          .map((r) => r['food_id'] as String?)
-          .whereType<String>()
-          .toSet()
-          .toList();
-
-      final dishes = <String, Dish>{};
-      if (dishIds.isNotEmpty) {
-        final dishRows = await _supabase
-            .from('dishes')
-            .select('id, name')
-            .inFilter('id', dishIds);
-        for (final row in dishRows) {
-          dishes[row['id'] as String] = Dish(
-            id: row['id'] as String,
-            userId: '',
-            name: row['name'] as String,
-          );
-        }
-      }
-
-      final foods = <String, Food>{};
-      if (foodIds.isNotEmpty) {
-        final foodRows = await _supabase
-            .from('foods')
-            .select('id, name')
-            .inFilter('id', foodIds);
-        for (final row in foodRows) {
-          foods[row['id'] as String] = Food(
-            id: row['id'] as String,
-            name: row['name'] as String,
-            source: FoodSource.user,
-            caloriesKcal: 0,
-          );
-        }
-      }
-
-      return results.map((r) => _rowToMealEntry(r, dishes, foods)).toList();
     } catch (_) {
       return [];
     }
+  }
+
+  /// Obtiene TODAS las entradas del diario del usuario, sin filtro de fecha.
+  ///
+  /// Replica el patrón de [getLogsForDate] (resolución de nombres dish/food
+  /// con `IN` agrupadas y orden por `logged_at` ascendente) pero sin el
+  /// `.eq('logged_date', ...)`. Usada por la exportación de datos: lanza
+  /// [MealLogRepoException] ante errores de red/RLS (no los silencia, para no
+  /// producir un CSV de comidas vacío con éxito falso); devuelve `[]` solo si
+  /// no hay sesión.
+  Future<List<MealEntry>> getAll() async {
+    final userId = _supabase.auth.currentUser?.id;
+    if (userId == null) return [];
+
+    try {
+      final results = await _supabase
+          .from('meal_logs')
+          .select()
+          .eq('user_id', userId)
+          .order('logged_at', ascending: true);
+
+      if (results.isEmpty) return [];
+
+      final names = await _loadNames(results);
+      return results
+          .map((r) => _rowToMealEntry(r, names.dishes, names.foods))
+          .toList();
+    } on PostgrestException {
+      throw const MealLogRepoException(
+        'No se pudo cargar el historial de comidas',
+      );
+    } catch (_) {
+      throw const MealLogRepoException(
+        'No se pudo cargar el historial de comidas',
+      );
+    }
+  }
+
+  /// Resuelve los nombres de platillos y alimentos con consultas `IN`
+  /// agrupadas (evita N+1) a partir de una lista de filas de `meal_logs`.
+  Future<_ResolvedNames> _loadNames(List<Map<String, dynamic>> rows) async {
+    final dishIds = rows
+        .map((r) => r['dish_id'] as String?)
+        .whereType<String>()
+        .toSet()
+        .toList();
+    final foodIds = rows
+        .map((r) => r['food_id'] as String?)
+        .whereType<String>()
+        .toSet()
+        .toList();
+
+    final dishes = <String, Dish>{};
+    if (dishIds.isNotEmpty) {
+      final dishRows = await _supabase
+          .from('dishes')
+          .select('id, name')
+          .inFilter('id', dishIds);
+      for (final row in dishRows) {
+        dishes[row['id'] as String] = Dish(
+          id: row['id'] as String,
+          userId: '',
+          name: row['name'] as String,
+        );
+      }
+    }
+
+    final foods = <String, Food>{};
+    if (foodIds.isNotEmpty) {
+      final foodRows = await _supabase
+          .from('foods')
+          .select('id, name')
+          .inFilter('id', foodIds);
+      for (final row in foodRows) {
+        foods[row['id'] as String] = Food(
+          id: row['id'] as String,
+          name: row['name'] as String,
+          source: FoodSource.user,
+          caloriesKcal: 0,
+        );
+      }
+    }
+
+    return _ResolvedNames(dishes: dishes, foods: foods);
   }
 
   /// Registra un alimento directo en el diario.
@@ -147,12 +205,15 @@ class MealLogRepository {
       'food_id': null, // XOR: platillo → food NULL
       'meal_type': mealType.name,
       'quantity_g': quantityG,
-      'logged_calories_kcal':
-          DishCalculator.round2(_num(dish['total_calories_kcal']) * factor),
-      'logged_protein_g':
-          DishCalculator.round2(_num(dish['total_protein_g']) * factor),
-      'logged_carbs_g':
-          DishCalculator.round2(_num(dish['total_carbs_g']) * factor),
+      'logged_calories_kcal': DishCalculator.round2(
+        _num(dish['total_calories_kcal']) * factor,
+      ),
+      'logged_protein_g': DishCalculator.round2(
+        _num(dish['total_protein_g']) * factor,
+      ),
+      'logged_carbs_g': DishCalculator.round2(
+        _num(dish['total_carbs_g']) * factor,
+      ),
       'logged_fat_g': DishCalculator.round2(_num(dish['total_fat_g']) * factor),
       'logged_date': _dateOnly(date),
     });
@@ -234,7 +295,8 @@ class MealLogRepository {
       loggedProteinG: (row['logged_protein_g'] as num?)?.toDouble() ?? 0,
       loggedCarbsG: (row['logged_carbs_g'] as num?)?.toDouble() ?? 0,
       loggedFatG: (row['logged_fat_g'] as num?)?.toDouble() ?? 0,
-      loggedDate: DateTime.tryParse(row['logged_date'] as String? ?? '') ??
+      loggedDate:
+          DateTime.tryParse(row['logged_date'] as String? ?? '') ??
           DateTime.now(),
       dish: dishId != null ? dishes[dishId] : null,
       food: foodId != null ? foods[foodId] : null,
@@ -242,8 +304,15 @@ class MealLogRepository {
   }
 
   /// Formatea una fecha al día calendario local ('YYYY-MM-DD').
-  String _dateOnly(DateTime date) =>
-      date.toIso8601String().split('T').first;
+  String _dateOnly(DateTime date) => date.toIso8601String().split('T').first;
 
   double _num(dynamic v) => (v as num?)?.toDouble() ?? 0;
+}
+
+/// Nombres resueltos (platillos y alimentos) para un conjunto de filas.
+class _ResolvedNames {
+  const _ResolvedNames({required this.dishes, required this.foods});
+
+  final Map<String, Dish> dishes;
+  final Map<String, Food> foods;
 }

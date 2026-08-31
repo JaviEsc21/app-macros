@@ -151,7 +151,7 @@ class DashboardScreen extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => _buildNoData(context, theme),
         data: (targets) => targets == null
-            ? _buildNoTargets(theme, dayDiary)
+            ? _buildNoTargets(context, theme, dayDiary)
             : _buildRingAndMacros(theme, dayDiary, targets, burnedKcal),
       ),
     );
@@ -171,7 +171,8 @@ class DashboardScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildNoTargets(ThemeData theme, DayDiary dayDiary) {
+  Widget _buildNoTargets(
+      BuildContext context, ThemeData theme, DayDiary dayDiary) {
     return Center(
       child: Card(
         margin: EdgeInsets.zero,
@@ -184,7 +185,7 @@ class DashboardScreen extends ConsumerWidget {
                 dayDiary.totalCaloriesKcal.toStringAsFixed(0),
                 style: theme.textTheme.headlineMedium?.copyWith(
                   fontWeight: FontWeight.bold,
-                  color: AppColors.calories,
+                  color: AppMacroColors.resolve(context, AppColors.calories),
                 ),
               ),
               const SizedBox(height: 4),
@@ -387,8 +388,10 @@ class _CalorieRing extends StatelessWidget {
         ? null
         : target - consumed + burnedKcal!;
     final paletteColor = remaining == null
-        ? AppColors.calories
-        : (remaining >= 0 ? AppColors.calories : AppColors.error);
+        ? AppMacroColors.resolve(context, AppColors.calories)
+        : (remaining >= 0
+            ? AppMacroColors.resolve(context, AppColors.calories)
+            : AppMacroColors.resolve(context, AppColors.error));
     // Copy y color del balance alineados con el diario: "X kcal restantes"
     // en verde neón cuando queda margen, "X kcal de más" en rojo al superar
     // la meta, y placeholder "… kcal" mientras las calorías gastadas no se
@@ -400,7 +403,9 @@ class _CalorieRing extends StatelessWidget {
             : '${-remaining} kcal de más');
     final balanceColor = remaining == null
         ? theme.colorScheme.onSurfaceVariant
-        : (remaining >= 0 ? AppColors.neonGreen : AppColors.error);
+        : (remaining >= 0
+            ? AppMacroColors.resolve(context, AppColors.neonGreen)
+            : AppMacroColors.resolve(context, AppColors.error));
 
     return SizedBox(
       width: 200,
@@ -525,6 +530,8 @@ class _MacroBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // Resolver acentos según brightness: en claro se usan los oscurecidos.
+    final resolvedColor = AppMacroColors.resolve(context, color);
     final progress = target > 0 ? (consumed / target).clamp(0.0, 1.0) : 0.0;
 
     return Card(
@@ -555,8 +562,8 @@ class _MacroBar extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: progress,
                 minHeight: 10,
-                backgroundColor: color.withValues(alpha: 0.15),
-                valueColor: AlwaysStoppedAnimation<Color>(color),
+                backgroundColor: resolvedColor.withValues(alpha: 0.15),
+                valueColor: AlwaysStoppedAnimation<Color>(resolvedColor),
               ),
             ),
           ],
@@ -585,6 +592,7 @@ class _QuickAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final resolvedColor = AppMacroColors.resolve(context, color);
     return Card(
       child: InkWell(
         onTap: onTap,
@@ -596,10 +604,10 @@ class _QuickAction extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
+                  color: resolvedColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(icon, color: color, size: 28),
+                child: Icon(icon, color: resolvedColor, size: 28),
               ),
               const SizedBox(height: 10),
               Text(
@@ -684,7 +692,7 @@ class _FoodLogItem extends StatelessWidget {
                 textAlign: TextAlign.end,
                 style: theme.textTheme.bodySmall?.copyWith(
                   fontWeight: FontWeight.bold,
-                  color: AppColors.calories,
+                  color: AppMacroColors.resolve(context, AppColors.calories),
                 ),
               ),
             ),
@@ -708,13 +716,14 @@ class _MacroChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final resolvedColor = AppMacroColors.resolve(context, color);
     return Container(
       width: 38,
       height: 38,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: color.withValues(alpha: 0.15),
-        border: Border.all(color: color.withValues(alpha: 0.4), width: 1.5),
+        color: resolvedColor.withValues(alpha: 0.15),
+        border: Border.all(color: resolvedColor.withValues(alpha: 0.4), width: 1.5),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -724,7 +733,7 @@ class _MacroChip extends StatelessWidget {
             style: TextStyle(
               fontSize: 9,
               fontWeight: FontWeight.w800,
-              color: color,
+              color: resolvedColor,
               height: 1,
             ),
           ),
@@ -733,7 +742,7 @@ class _MacroChip extends StatelessWidget {
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w700,
-              color: color,
+              color: resolvedColor,
               height: 1.1,
             ),
           ),

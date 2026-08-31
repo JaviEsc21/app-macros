@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthState;
 
 import 'core/theme/app_theme.dart';
+import 'features/settings/domain/theme_provider.dart';
 import 'router.dart';
 import 'main.dart';
 
@@ -36,12 +37,14 @@ class _AppMacrosState extends ConsumerState<AppMacros> {
   @override
   Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
+    final mode = ref.watch(themeModeProvider); // AppThemeMode
 
     return MaterialApp.router(
       title: 'Macros',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.dark,
-      themeMode: ThemeMode.dark,
+      theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
+      themeMode: mode.materialMode,
       routerConfig: router,
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,

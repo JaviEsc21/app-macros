@@ -406,7 +406,7 @@ class _WeightCurrentCard extends StatelessWidget {
               '${latest!.weightKg.toStringAsFixed(1)} kg',
               style: theme.textTheme.headlineLarge?.copyWith(
                 fontWeight: FontWeight.bold,
-                color: AppColors.neonCyan,
+                color: AppMacroColors.resolve(context, AppColors.neonCyan),
               ),
             ),
             const SizedBox(height: 4),
@@ -467,7 +467,8 @@ class _WeightEntryTile extends StatelessWidget {
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 20),
-        color: AppColors.error.withValues(alpha: 0.8),
+        color: AppMacroColors.resolve(context, AppColors.error)
+            .withValues(alpha: 0.8),
         child: const Icon(Icons.delete_rounded, color: Colors.white),
       ),
       confirmDismiss: (_) => _confirmDelete(context),
@@ -477,10 +478,11 @@ class _WeightEntryTile extends StatelessWidget {
         child: ListTile(
           leading: CircleAvatar(
             radius: 20,
-            backgroundColor: AppColors.neonCyan.withValues(alpha: 0.15),
-            child: const Icon(
+            backgroundColor: AppMacroColors.resolve(context, AppColors.neonCyan)
+                .withValues(alpha: 0.15),
+            child: Icon(
               Icons.monitor_weight_rounded,
-              color: AppColors.neonCyan,
+              color: AppMacroColors.resolve(context, AppColors.neonCyan),
               size: 20,
             ),
           ),

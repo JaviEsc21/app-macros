@@ -56,6 +56,28 @@ class BurnLogRepository {
     }
   }
 
+  /// Todas las entradas de gasto del usuario, ordenadas por fecha ascendente.
+  ///
+  /// Usada por la exportación de datos. Lanza [BurnRepoException] ante errores
+  /// de red/RLS; devuelve `[]` si no hay sesión.
+  Future<List<BurnEntry>> getAll() async {
+    final userId = _supabase.auth.currentUser?.id;
+    if (userId == null) return [];
+
+    try {
+      final rows = await _supabase
+          .from('burn_logs')
+          .select()
+          .eq('user_id', userId)
+          .order('logged_date', ascending: true);
+      return rows.map(BurnEntry.fromJson).toList();
+    } on PostgrestException {
+      throw const BurnRepoException('No se pudo cargar el historial de gasto');
+    } catch (_) {
+      throw const BurnRepoException('No se pudo cargar el historial de gasto');
+    }
+  }
+
   /// Registra (upsert) el total de kcal gastadas para [date] con fuente manual.
   ///
   /// `UNIQUE (user_id, logged_date)` de `burn_logs` lo convierte en un

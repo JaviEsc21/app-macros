@@ -58,6 +58,9 @@ dependencies:
   flutter_secure_storage: ^9.2.0            # Tokens OAuth Garmin (tarea 5.4)
   url_launcher: ^6.3.0                      # Abre el navegador para OAuth Garmin (tarea 5.4)
   crypto: ^3.0.7                            # SHA-256 para PKCE Garmin (tarea 5.4)
+  shared_preferences: ^2.5.5                # Persistencia del tema seleccionado
+  path_provider: ^2.1.6                     # Directorio temporal para exportar CSV
+  share_plus: ^12.0.2                       # Compartir archivos exportados
 
 dev_dependencies:
   flutter_test:
@@ -75,7 +78,6 @@ dev_dependencies:
   mocktail: ^1.0.5
   integration_test:
     sdk: flutter
-  shared_preferences: ^2.5.5 # Supabase pkceAsyncStorage en tests widget
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

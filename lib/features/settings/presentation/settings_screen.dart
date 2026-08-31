@@ -5,6 +5,10 @@ import 'package:go_router/go_router.dart';
 import '../../../main.dart';
 import '../../../router.dart';
 import '../../garmin/domain/garmin_providers.dart';
+import '../data/export_service.dart';
+import '../domain/export_providers.dart';
+import '../domain/theme_provider.dart';
+import 'widgets/theme_selector_sheet.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -54,14 +58,7 @@ class SettingsScreen extends ConsumerWidget {
         _SettingsSection(
           title: 'Apariencia',
           children: [
-            _SettingsTile(
-              icon: Icons.dark_mode_outlined,
-              title: 'Tema',
-              subtitle: 'Automático (seguir sistema)',
-              onTap: () {
-                // TODO: Selector de tema
-              },
-            ),
+            _ThemeTile(),
           ],
         ),
 
@@ -78,14 +75,7 @@ class SettingsScreen extends ConsumerWidget {
               },
             ),
             ..._garminTile(context, ref),
-            _SettingsTile(
-              icon: Icons.download_outlined,
-              title: 'Exportar datos',
-              subtitle: 'Descargar en CSV',
-              onTap: () {
-                // TODO: Export functionality
-              },
-            ),
+            const _ExportTile(),
           ],
         ),
 
@@ -147,6 +137,96 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
+/// Tile del tema: abre el selector y muestra la opción activa en el subtítulo.
+class _ThemeTile extends ConsumerWidget {
+  const _ThemeTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(themeModeProvider);
+    return _SettingsTile(
+      icon: Icons.dark_mode_outlined,
+      title: 'Tema',
+      subtitle: mode.label,
+      onTap: () => ThemeSelectorSheet.show(context),
+    );
+  }
+}
+
+/// Tile "Exportar datos": pide confirmación, exporta los 3 CSV y los comparte.
+class _ExportTile extends ConsumerStatefulWidget {
+  const _ExportTile();
+
+  @override
+  ConsumerState<_ExportTile> createState() => _ExportTileState();
+}
+
+class _ExportTileState extends ConsumerState<_ExportTile> {
+  bool _exporting = false;
+
+  Future<void> _onExport() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Exportar datos'),
+        content: const Text(
+          'Se generarán 3 archivos CSV con tus datos: comidas, peso y gasto.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Exportar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _exporting = true);
+    try {
+      await ref.read(exportServiceProvider).exportAll();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Datos exportados')),
+      );
+    } on ExportException {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo exportar')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo exportar')),
+      );
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _SettingsTile(
+      icon: Icons.download_outlined,
+      title: 'Exportar datos',
+      subtitle: 'Descargar en CSV',
+      enabled: !_exporting,
+      trailing: _exporting
+          ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : null,
+      onTap: _onExport,
+    );
+  }
+}
+
 class _SettingsSection extends StatelessWidget {
   const _SettingsSection({
     required this.title,
@@ -182,12 +262,16 @@ class _SettingsTile extends StatelessWidget {
     required this.icon,
     required this.title,
     this.subtitle,
+    this.trailing,
+    this.enabled = true,
     required this.onTap,
   });
 
   final IconData icon;
   final String title;
   final String? subtitle;
+  final Widget? trailing;
+  final bool enabled;
   final VoidCallback onTap;
 
   @override
@@ -196,8 +280,9 @@ class _SettingsTile extends StatelessWidget {
       leading: Icon(icon),
       title: Text(title),
       subtitle: subtitle != null ? Text(subtitle!) : null,
-      trailing: const Icon(Icons.chevron_right_rounded),
-      onTap: onTap,
+      trailing: trailing ?? const Icon(Icons.chevron_right_rounded),
+      enabled: enabled,
+      onTap: enabled ? onTap : null,
     );
   }
 }

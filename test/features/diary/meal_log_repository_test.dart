@@ -311,6 +311,54 @@ void main() {
     });
   });
 
+  group('MealLogRepository.getAll', () {
+    test('consulta sin filtro de fecha y ordena por logged_at', () async {
+      final repo = buildRepository();
+      fake.handler = (request) => fakeJsonResponse('[]', 200, request: request);
+
+      expect(await repo.getAll(), isEmpty);
+
+      final req = fake.requests.single;
+      expect(req.url.path, '/rest/v1/meal_logs');
+      expect(req.url.queryParameters['user_id'], 'eq.$fakeAuthUserId');
+      // getAll no filtra por fecha; solo por usuario.
+      expect(req.url.queryParameters.containsKey('logged_date'), isFalse);
+      expect(req.url.queryParameters['order'], 'logged_at.asc.nullslast');
+    });
+
+    test('lanza MealLogRepoException ante PostgrestException (red/RLS)',
+        () async {
+      final repo = buildRepository();
+      fake.handler = (request) =>
+          fakeJsonResponse('Internal error', 500, request: request);
+
+      await expectLater(
+        repo.getAll(),
+        throwsA(isA<MealLogRepoException>()),
+      );
+    });
+
+    test('lanza MealLogRepoException ante otro error del SDK', () async {
+      final repo = buildRepository();
+      fake.handler = (request) =>
+          fakeJsonResponse('Forbidden', 403, request: request);
+
+      await expectLater(
+        repo.getAll(),
+        throwsA(isA<MealLogRepoException>()),
+      );
+    });
+
+    test('devuelve [] sin sesión (no toca la red)', () async {
+      final anonSupabase = FakeSupabase(
+        handler: (request) => fakeJsonResponse('[]', 200, request: request),
+      );
+      final anon = MealLogRepository(supabase: anonSupabase.client);
+      expect(await anon.getAll(), isEmpty);
+      expect(anonSupabase.requests, isEmpty);
+    });
+  });
+
   group('MealLogRepository.deleteLog', () {
     test('borra solo la entrada del usuario (id + user_id)', () async {
       final repo = buildRepository();
