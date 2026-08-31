@@ -2,7 +2,7 @@
 
 > **Documento maestro de planificación y arquitectura.**
 > Última actualización: 2026-08-30
-> Estado: **Fase 5 EN PAUSA EXTERNA (2026-08-30).** Garmin suspendió el programa de desarrolladores (sin fecha de reapertura): la tarea 5.1 queda **bloqueada externamente** y el peso se registra de forma **manual** (báscula Garmin Index 2). Nueva decisión **D8** implementada y completa — **"Calorías gastadas del día"**: registro manual activo, preparada para fuente Garmin (Vívosmart 5) futura. **255/255 tests verdes** (refactor UI del Diario a lista plana + gastadas en el resumen §8.3f + dashboard materializado §8.7 + edición de "Mi perfil" y "Objetivos" §8.8 + selector de Tema y Exportar datos en CSV §8.9 + edición de alimentos propios §8.10). Repo git con commits `ec70b7c` (inicial), `71f713f` y `281be1b` (Ajustes) — datos de alimentos propios pendientes de commit.
+> Estado: **Fase 5 EN PAUSA EXTERNA (2026-08-30).** Garmin suspendió el programa de desarrolladores (sin fecha de reapertura): la tarea 5.1 queda **bloqueada externamente** y el peso se registra de forma **manual** (báscula Garmin Index 2). Nueva decisión **D8** implementada y completa — **"Calorías gastadas del día"**: registro manual activo, preparada para fuente Garmin (Vívosmart 5) futura. **255/255 tests verdes** (refactor UI del Diario a lista plana + gastadas en el resumen §8.3f + dashboard materializado §8.7 + edición de "Mi perfil" y "Objetivos" §8.8 + selector de Tema y Exportar datos en CSV §8.9 + edición de alimentos propios §8.10). Repo git con commits `ec70b7c` (inicial), `71f713f`, `281be1b`, `39f4286` y `9f00a26` (working tree limpio).
 
 ---
 
