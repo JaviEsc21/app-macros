@@ -2,7 +2,7 @@
 
 > **Documento maestro de planificación y arquitectura.**
 > Última actualización: 2026-09-16
-> Estado: **Fase 5 EN PAUSA EXTERNA (2026-08-30).** Garmin suspendió el programa de desarrolladores (sin fecha de reapertura): la tarea 5.1 queda **bloqueada externamente** y el peso se registra de forma **manual** (báscula Garmin Index 2). Nueva decisión **D8** implementada y completa — **"Calorías gastadas del día"**: registro manual activo, preparada para fuente Garmin (Vívosmart 5) futura. **273/273 tests verdes** (refactor UI del Diario a lista plana + gastadas en el resumen §8.3f + dashboard materializado §8.7 + edición de "Mi perfil" y "Objetivos" §8.8 + selector de Tema y Exportar datos en CSV §8.9 + edición de alimentos propios §8.10 + **deuda consolidada §8.11**: tema claro 7 pantallas + `targetWeightKg` + `FatSecret source` + **OCR reforzado y opción B cerrada §8.14**: doble intento OCR + parseo por geometría + tema claro en `dishes_screen` + aviso modo Barcode + `targetWeightKg` y `FatSecret source` verificados). Repo git con commits `ec70b7c` (inicial), `71f713f`, `281be1b`, `39f4286`, `9f00a26` y `b0ace50` (deuda consolidada + opción B, §8.14) (working tree limpio).
+> Estado: **Fase 5 EN PAUSA EXTERNA (2026-08-30).** Garmin suspendió el programa de desarrolladores (sin fecha de reapertura): la tarea 5.1 queda **bloqueada externamente** y el peso se registra de forma **manual** (báscula Garmin Index 2). Nueva decisión **D8** implementada y completa — **"Calorías gastadas del día"**: registro manual activo, preparada para fuente Garmin (Vívosmart 5) futura. **273/273 tests verdes** (refactor UI del Diario a lista plana + gastadas en el resumen §8.3f + dashboard materializado §8.7 + edición de "Mi perfil" y "Objetivos" §8.8 + selector de Tema y Exportar datos en CSV §8.9 + edición de alimentos propios §8.10 + **deuda consolidada §8.11**: tema claro 7 pantallas + `targetWeightKg` + `FatSecret source` + **OCR reforzado y opción B cerrada §8.14**: doble intento OCR + parseo por geometría + tema claro en `dishes_screen` + aviso modo Barcode + `targetWeightKg` y `FatSecret source` verificados + **decisión D10** (repo de uso personal, H4 resuelto) confirmada y commiteada §8.15). Repo git con commits `ec70b7c` (inicial), `71f713f`, `281be1b`, `39f4286`, `9f00a26`, `b0ace50` (deuda consolidada + opción B, §8.14) y `ee97d49` (D10, §8.15) (working tree limpio).
 
 ---
 
@@ -1042,6 +1042,22 @@ Leyenda: ⬜ no iniciado · 🟡 en curso/bloqueado · ⛔ bloqueado externament
 | B2 | Modo Barcode confuso | ✅ | Mejora M2 de §8.13: el botón central "Escanear" en modo Barcode ya NO es no-op — `_onBarcodeHelpTap()` muestra SnackBar: "Apunta al código de barras… Para leer una tabla nutricional usa el modo OCR" |
 | B3 | `targetWeightKg` | ✅ (verificado, ya estaba en working tree) | Gap de §8.8 cerrado: modelo `UserProfile.targetWeightKg`, `ProfileRepository.update(targetWeightKg:)`, `TargetsEditState.setTargetWeight`, campo "Peso objetivo" en Objetivos persistiendo `target_weight_kg`. Con tests (modelo, repo, widget prellenado + guardado) |
 | B4 | Alimentos FatSecret | ✅ (verificado, ya estaba en working tree) | `fatsecret_client` ya devuelve `FoodSource.fatsecret` (antes `user`): los resultados de búsqueda (id `fatsecret_*`) no son editables/eliminables en el detalle. Los ítems fatsecret persistidos ANTES con `source=user` siguen editables (transitorio, sin marcador fiable para migrarlos) — pendiente anotado no bloqueante |
+
+### 8.15 CIERRE DE SESIÓN (2026-09-16) — decidido y commiteado
+
+**Estado:** ✅ sesión cerrada por el usuario ("quedamos por hoy"). Working tree **limpio**, 273/273 tests verdes, analyze 0 errores.
+
+**Decisión confirmada hoy por el usuario — D10:** *"la app solo será de uso personal"*. Anotada en el Decision Log (tabla D1–D10) y en §8.5/README: el repositorio **no se hará público**, el secret de FatSecret en `api_config.dart` queda aceptado (H4 resuelto por decisión) y **no** se añadirá remoto/CI.
+
+**Log de commits de la sesión:**
+- `b0ace50` — deuda consolidada + opción B cerrada (tema claro `dishes_screen`, aviso modo Barcode, `targetWeightKg` y `FatSecret source` verificados, OCR §8.14 documentado)
+- `9737142` — PROJECT_PLAN: hash real del commit de deuda
+- `ee97d49` — D10: repo de uso personal (privado), H4 resuelto
+
+**Cómo retomar la próxima sesión:**
+1. `git status` (debe estar limpio) y revisar §8.14 si se quiere contexto de la opción B.
+2. Pendientes anotados (no urgentes, sin fecha): ítems FatSecret antiguos con `source=user` siguen editables en el detalle (transitorio, sin marcador para migrarlos); mover el secret de FatSecret a variables de entorno si algún día el repo se hiciera público (hoy innecesario por D10); Fase 5 Garmin **pausada** hasta que Garmin reabra su programa de desarrolladores.
+3. Sin cambios pendientes de código — se puede pasar directamente a cualquier nueva tarea.
 
 ### 8.4 Notas de instalación relevantes (contexto de sesión)
 
