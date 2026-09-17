@@ -22,6 +22,7 @@ Todas las decisiones de producto fueron confirmadas explícitamente por el usuar
 | D7 | Social | **No compartir platillos** — todo privado | Sin `is_public`, sin tablas de sharing, RLS estricto por usuario |
 | D8 | Calorías gastadas/día | **En alcance; fuente MANUAL activa + Garmin (Vívosmart 5) como fuente automática futura** (Garmin en pausa). Un valor total por día/usuario, editable (upsert). Balance: `restantes = meta − ingeridas + gastadas` | Tabla `burn_logs` (`UNIQUE(user_id, logged_date)`, CHECK 0–10000, `source` manual/garmin, `garmin_summary_id` listo). UI: fila "Calorías gastadas" integrada en la tarjeta de resumen del Diario (sin bloque separado). Migración `20260830000000_add_burn_logs.sql` |
 | D9 | iOS deep-link `appmacros://garmin/callback` | **FUERA DE ALCANCE** — el usuario solo usa Android. El intent-filter Android ya funciona; el URI scheme iOS (`CFBundleURLTypes` en Info.plist) NO se implementa | Sin configuración iOS. Anotado en Fase 5 (§8.3e, tarea 5.4): "no aplica" mientras no haya dispositivo iOS |
+| D10 | Privacidad del repo | **Solo uso personal (2026-09-16)** — el repositorio NO se hará público, la app la usa únicamente el usuario | Reafirma D2. **H4 RESUELTO por decisión**: el secret de FatSecret en `api_config.dart` (cliente) queda aceptado — no se moverá a variables de entorno ni se añadirá CI remoto. Sin remoto GitHub; el workflow local de CI sigue disponible pero no es prioritario |
 
 ---
 
@@ -1055,7 +1056,7 @@ Leyenda: ⬜ no iniciado · 🟡 en curso/bloqueado · ⛔ bloqueado externament
 - **Riverpod quedó en 2.6.1** (v3 disponible pero no resuelta por el solver con este SDK). API estable v2; evaluar migración a v3 más adelante.
 - **Lección de los tests SQL**: `NOW()` es constante dentro de una transacción — cualquier test que verifique `updated_at` debe usar sentencias independientes, no un solo bloque `DO`.
 - El primer `flutter build apk --debug` descargó NDK/Build-Tools/Platforms/CMake automáticamente (~6 min). Builds siguientes serán mucho más rápidos.
-- Repo git inicializado y con **commit inicial `ec70b7c`** («Estado inicial: app de macros completa (Fases 1-4 + D8) y dashboard con datos reales», 197 archivos, 2026-08-30). Working tree limpio, sin remoto aún. Conectar a GitHub cuando el usuario lo decida (el CI correrá entonces). Nota H4: `api_config.dart` contiene el secret de FatSecret en cliente — mover a variables de entorno si el repo se hace público.
+- Repo git inicializado y con **commit inicial `ec70b7c`** («Estado inicial: app de macros completa (Fases 1-4 + D8) y dashboard con datos reales», 197 archivos, 2026-08-30). Working tree limpio, sin remoto aún (queda **sin usar** — decisión D10: repo personal, nunca público). Nota H4 **RESUELTA (D10, 2026-09-16)**: el secret de FatSecret viaja aceptado en `api_config.dart`; no hace falta moverlo a variables de entorno porque el repo no se hará público.
 
 ### 8.6 Notas técnicas de Fase 2 (leer antes de continuar)
 

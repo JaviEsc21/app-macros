@@ -48,7 +48,7 @@ Interfaz 100% en español. Permite registrar lo que comes (onboarding calcula tu
 2. Variables de entorno / configuración en `lib/core/config/api_config.dart`:
    - `supabaseUrl` y `supabaseAnonKey`
    - credenciales de FatSecret (`clientId`/`clientSecret`)
-   > **Nota (H4)**: el `apiSecret` de FatSecret viaja en el cliente. No hagas público el repositorio sin moverlo a variables de entorno con build de staging.
+   > **Nota (H4)**: el `apiSecret` de FatSecret viaja en el cliente. Aceptado por decisión D10 (uso personal, repo privado) — solo habría que moverlo a variables de entorno con build de staging si algún día se publicara el repositorio.
 3. Emulador local de Supabase:
    ```sh
    supabase start
