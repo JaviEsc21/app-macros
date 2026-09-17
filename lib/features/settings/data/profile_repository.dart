@@ -19,11 +19,7 @@ class ProfileRepository {
     final uid = _supabase.auth.currentUser?.id;
     if (uid == null) return null;
 
-    return _supabase
-        .from('profiles')
-        .select()
-        .eq('id', uid)
-        .maybeSingle();
+    return _supabase.from('profiles').select().eq('id', uid).maybeSingle();
   }
 
   /// Perfil del usuario (`UserProfile`), o `null` si no hay fila.
@@ -42,6 +38,7 @@ class ProfileRepository {
     double? heightCm,
     ActivityLevel? activityLevel,
     Goal? goal,
+    double? targetWeightKg,
     MacroSplit? macroSplit,
   }) async {
     final uid = _supabase.auth.currentUser?.id;
@@ -51,12 +48,12 @@ class ProfileRepository {
     if (fullName != null) data['full_name'] = fullName;
     if (sex != null) data['sex'] = sex.name;
     if (birthDate != null) {
-      data['birth_date'] =
-          birthDate.toIso8601String().split('T').first;
+      data['birth_date'] = birthDate.toIso8601String().split('T').first;
     }
     if (heightCm != null) data['height_cm'] = heightCm;
     if (activityLevel != null) data['activity_level'] = activityLevel.name;
     if (goal != null) data['goal'] = goal.name;
+    if (targetWeightKg != null) data['target_weight_kg'] = targetWeightKg;
     if (macroSplit != null) data['macro_split'] = macroSplit.toMap();
 
     await _supabase.from('profiles').upsert(data);

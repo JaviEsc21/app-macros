@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart' as http_test;
 
 import 'package:app_macros/core/config/api_config.dart';
+import 'package:app_macros/core/models/food.dart';
 import 'package:app_macros/features/scanner/data/fatsecret_client.dart';
 
 void main() {
@@ -31,14 +32,12 @@ void main() {
                   {
                     'food_id': '12345',
                     'food_name': 'Pechuga de pollo',
-                    'food_description':
-                        'Per 100g - Calories: 165kcal | Protein: 31g | Carbs: 0g | Fat: 3.6g',
+                    'food_description': 'Per 100g - Calories: 165kcal | Protein: 31g | Carbs: 0g | Fat: 3.6g',
                   },
                   {
                     'food_id': '67890',
                     'food_name': 'Arroz blanco',
-                    'food_description':
-                        'Per 100g - Calories: 130kcal | Protein: 2.7g | Carbs: 28g | Fat: 0.3g',
+                    'food_description': 'Per 100g - Calories: 130kcal | Protein: 2.7g | Carbs: 28g | Fat: 0.3g',
                   },
                 ],
               },
@@ -61,6 +60,8 @@ void main() {
 
       expect(results.length, 2);
       expect(results[0].name, 'Pechuga de pollo');
+      expect(results[0].source, FoodSource.fatsecret);
+      expect(results[0].source, isNot(FoodSource.user));
       expect(results[0].caloriesKcal, 165);
       expect(results[0].proteinG, 31);
       expect(results[0].carbsG, 0);
@@ -91,8 +92,7 @@ void main() {
                 {
                   'food_id': '99999',
                   'food_name': 'Banana',
-                  'food_description':
-                      'Per 100g - Calories: 89kcal | Fat: 0.3g | Carbs: 22.8g | Protein: 1.1g',
+                  'food_description': 'Per 100g - Calories: 89kcal | Fat: 0.3g | Carbs: 22.8g | Protein: 1.1g',
                 },
               ],
             },
@@ -128,7 +128,9 @@ void main() {
         }
 
         return http.Response(
-          jsonEncode({'foods': {'food': []}}),
+          jsonEncode({
+            'foods': {'food': []},
+          }),
           200,
         );
       });

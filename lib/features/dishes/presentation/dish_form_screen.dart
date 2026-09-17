@@ -44,9 +44,7 @@ class _DishFormScreenState extends State<DishFormScreen> {
   void initState() {
     super.initState();
     _repo = DishRepository(supabase: Supabase.instance.client);
-    _searchService = FoodSearchService(
-      supabase: Supabase.instance.client,
-    );
+    _searchService = FoodSearchService(supabase: Supabase.instance.client);
 
     if (_isEditing) {
       _loadExistingDish();
@@ -66,11 +64,13 @@ class _DishFormScreenState extends State<DishFormScreen> {
 
     for (final ing in dish.ingredients) {
       if (ing.food != null) {
-        _ingredients.add(_IngredientItem(
-          food: ing.food!,
-          grams: ing.quantityG,
-          ingredientId: ing.id,
-        ));
+        _ingredients.add(
+          _IngredientItem(
+            food: ing.food!,
+            grams: ing.quantityG,
+            ingredientId: ing.id,
+          ),
+        );
       }
     }
 
@@ -146,8 +146,7 @@ class _DishFormScreenState extends State<DishFormScreen> {
                 suffixText: 'g',
               ),
               inputFormatters: [
-                FilteringTextInputFormatter.allow(
-                    RegExp(r'^\d*\.?\d{0,1}')),
+                FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,1}')),
               ],
             ),
             const SizedBox(height: 8),
@@ -276,22 +275,24 @@ class _DishFormScreenState extends State<DishFormScreen> {
               ? const SnackBar(
                   content: Text(
                     'Los totales del servidor pueden diferir ligeramente del '
-                    'cálculo local (redondeo en BD)'),
+                    'cálculo local (redondeo en BD)',
+                  ),
                   duration: Duration(seconds: 3),
                 )
               : SnackBar(
-                  content: Text(_isEditing
-                      ? 'Platillo actualizado'
-                      : 'Platillo creado con ${_ingredients.length} ingredientes'),
+                  content: Text(
+                    _isEditing
+                        ? 'Platillo actualizado'
+                        : 'Platillo creado con ${_ingredients.length} ingredientes',
+                  ),
                 ),
         );
         context.pop();
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -312,9 +313,12 @@ class _DishFormScreenState extends State<DishFormScreen> {
                 ? const SizedBox(
                     width: 20,
                     height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2))
-                : const Text('Guardar',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text(
+                    'Guardar',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
           ),
         ],
       ),
@@ -362,7 +366,9 @@ class _DishFormScreenState extends State<DishFormScreen> {
                               decoration: const InputDecoration(
                                 isDense: true,
                                 contentPadding: EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 10),
+                                  horizontal: 8,
+                                  vertical: 10,
+                                ),
                               ),
                               inputFormatters: [
                                 FilteringTextInputFormatter.digitsOnly,
@@ -381,8 +387,10 @@ class _DishFormScreenState extends State<DishFormScreen> {
                                 setState(() {});
                               }
                             },
-                            icon: const Icon(Icons.remove_circle_outline,
-                                size: 28),
+                            icon: const Icon(
+                              Icons.remove_circle_outline,
+                              size: 28,
+                            ),
                           ),
                           IconButton(
                             onPressed: () {
@@ -391,8 +399,10 @@ class _DishFormScreenState extends State<DishFormScreen> {
                               _servingsController.text = '${current + 1}';
                               setState(() {});
                             },
-                            icon: const Icon(Icons.add_circle_outline,
-                                size: 28),
+                            icon: const Icon(
+                              Icons.add_circle_outline,
+                              size: 28,
+                            ),
                           ),
                         ],
                       ),
@@ -413,7 +423,10 @@ class _DishFormScreenState extends State<DishFormScreen> {
                             Text(
                               '${_ingredients.length}',
                               style: TextStyle(
-                                color: AppColors.neonPurple,
+                                color: AppMacroColors.resolve(
+                                  context,
+                                  AppColors.neonPurple,
+                                ),
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -428,14 +441,18 @@ class _DishFormScreenState extends State<DishFormScreen> {
                             color: theme.colorScheme.surfaceContainerHigh,
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                                color: theme.colorScheme.outline, width: 0.5),
+                              color: theme.colorScheme.outline,
+                              width: 0.5,
+                            ),
                           ),
                           child: Column(
                             children: [
-                              Icon(Icons.add_shopping_cart_rounded,
-                                  size: 40,
-                                  color: theme.colorScheme.onSurfaceVariant
-                                      .withValues(alpha: 0.4)),
+                              Icon(
+                                Icons.add_shopping_cart_rounded,
+                                size: 40,
+                                color: theme.colorScheme.onSurfaceVariant
+                                    .withValues(alpha: 0.4),
+                              ),
                               const SizedBox(height: 8),
                               Text(
                                 'Busca y agrega alimentos',
@@ -468,10 +485,7 @@ class _DishFormScreenState extends State<DishFormScreen> {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        _MacroSummary(
-                          totals: _totals,
-                          servings: _servings,
-                        ),
+                        _MacroSummary(totals: _totals, servings: _servings),
                       ],
 
                       const SizedBox(height: 20),
@@ -518,8 +532,9 @@ class _DishFormScreenState extends State<DishFormScreen> {
                         )
                       else
                         ..._searchResults.take(20).map((food) {
-                          final alreadyAdded =
-                              _ingredients.any((i) => i.food.id == food.id);
+                          final alreadyAdded = _ingredients.any(
+                            (i) => i.food.id == food.id,
+                          );
                           return _FoodSearchTile(
                             food: food,
                             isAdded: alreadyAdded,
@@ -538,11 +553,7 @@ class _DishFormScreenState extends State<DishFormScreen> {
 // ─── Modelos internos ───
 
 class _IngredientItem {
-  _IngredientItem({
-    required this.food,
-    required this.grams,
-    this.ingredientId,
-  });
+  _IngredientItem({required this.food, required this.grams, this.ingredientId});
 
   final Food food;
   double grams;
@@ -602,7 +613,10 @@ class _IngredientTile extends StatelessWidget {
                   Text(
                     '${food.caloriesFor(grams).round()} kcal',
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.calories,
+                      color: AppMacroColors.resolve(
+                        context,
+                        AppColors.calories,
+                      ),
                     ),
                   ),
                 ],
@@ -616,19 +630,23 @@ class _IngredientTile extends StatelessWidget {
                 keyboardType: TextInputType.number,
                 textAlign: TextAlign.center,
                 controller: TextEditingController(
-                    text: grams.toStringAsFixed(0)),
+                  text: grams.toStringAsFixed(0),
+                ),
                 decoration: const InputDecoration(
                   isDense: true,
-                  contentPadding:
-                      EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 8,
+                  ),
                   suffixText: 'g',
                   suffixStyle: TextStyle(fontSize: 11),
                 ),
                 style: const TextStyle(
-                    fontSize: 14, fontWeight: FontWeight.w700),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
                 inputFormatters: [
-                  FilteringTextInputFormatter.allow(
-                      RegExp(r'^\d*\.?\d{0,1}')),
+                  FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,1}')),
                 ],
                 onChanged: (v) {
                   final g = double.tryParse(v);
@@ -644,12 +662,9 @@ class _IngredientTile extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
-                  _MicroMacro(
-                      'P', food.proteinFor(grams), AppColors.protein),
-                  _MicroMacro(
-                      'C', food.carbsFor(grams), AppColors.carbs),
-                  _MicroMacro(
-                      'G', food.fatFor(grams), AppColors.fat),
+                  _MicroMacro('P', food.proteinFor(grams), AppColors.protein),
+                  _MicroMacro('C', food.carbsFor(grams), AppColors.carbs),
+                  _MicroMacro('G', food.fatFor(grams), AppColors.fat),
                 ],
               ),
             ),
@@ -677,31 +692,35 @@ class _MicroMacro extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final resolvedColor = AppMacroColors.resolve(context, color);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label,
-            style: TextStyle(
-                fontSize: 7,
-                fontWeight: FontWeight.w800,
-                color: color,
-                height: 1)),
-        Text(value.toStringAsFixed(1),
-            style: TextStyle(
-                fontSize: 8,
-                fontWeight: FontWeight.w600,
-                color: color,
-                height: 1.2)),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 7,
+            fontWeight: FontWeight.w800,
+            color: resolvedColor,
+            height: 1,
+          ),
+        ),
+        Text(
+          value.toStringAsFixed(1),
+          style: TextStyle(
+            fontSize: 8,
+            fontWeight: FontWeight.w600,
+            color: resolvedColor,
+            height: 1.2,
+          ),
+        ),
       ],
     );
   }
 }
 
 class _MacroSummary extends StatelessWidget {
-  const _MacroSummary({
-    required this.totals,
-    required this.servings,
-  });
+  const _MacroSummary({required this.totals, required this.servings});
 
   final DishMacroTotals totals;
   final int servings;
@@ -816,6 +835,7 @@ class _MacroCircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final resolvedColor = AppMacroColors.resolve(context, color);
     return Column(
       children: [
         Container(
@@ -823,31 +843,40 @@ class _MacroCircle extends StatelessWidget {
           height: 52,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: color.withValues(alpha: 0.1),
-            border: Border.all(color: color.withValues(alpha: 0.3)),
+            color: resolvedColor.withValues(alpha: 0.1),
+            border: Border.all(color: resolvedColor.withValues(alpha: 0.3)),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(value,
-                  style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: color,
-                      height: 1)),
-              Text(unit,
-                  style: TextStyle(
-                      fontSize: 8,
-                      color: color.withValues(alpha: 0.7),
-                      height: 1.1)),
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: resolvedColor,
+                  height: 1,
+                ),
+              ),
+              Text(
+                unit,
+                style: TextStyle(
+                  fontSize: 8,
+                  color: resolvedColor.withValues(alpha: 0.7),
+                  height: 1.1,
+                ),
+              ),
             ],
           ),
         ),
         const SizedBox(height: 4),
-        Text(label,
-            style: TextStyle(
-                fontSize: 9,
-                color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 9,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
       ],
     );
   }
@@ -864,12 +893,10 @@ class _MacroPreview extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceAround,
       children: [
-        _MicroMacro(
-            'P', food.proteinFor(grams), AppColors.protein),
+        _MicroMacro('P', food.proteinFor(grams), AppColors.protein),
         _MicroMacro('C', food.carbsFor(grams), AppColors.carbs),
         _MicroMacro('G', food.fatFor(grams), AppColors.fat),
-        _MicroMacro(
-            'kcal', food.caloriesFor(grams), AppColors.calories),
+        _MicroMacro('kcal', food.caloriesFor(grams), AppColors.calories),
       ],
     );
   }
@@ -913,15 +940,19 @@ class _FoodSearchTile extends StatelessWidget {
         subtitle: Text(
           '${food.caloriesKcal.round()} kcal / ${food.servingSizeG.toStringAsFixed(0)}g  |  '
           'P:${food.proteinG.round()} C:${food.carbsG.round()} G:${food.fatG.round()}',
-          style: theme.textTheme.bodySmall?.copyWith(
-            fontSize: 11,
-          ),
+          style: theme.textTheme.bodySmall?.copyWith(fontSize: 11),
         ),
         trailing: isAdded
-            ? Icon(Icons.check_circle_rounded,
-                color: AppColors.neonGreen, size: 22)
-            : Icon(Icons.add_circle_outline_rounded,
-                color: AppColors.neonCyan, size: 22),
+            ? Icon(
+                Icons.check_circle_rounded,
+                color: AppMacroColors.resolve(context, AppColors.neonGreen),
+                size: 22,
+              )
+            : Icon(
+                Icons.add_circle_outline_rounded,
+                color: AppMacroColors.resolve(context, AppColors.neonCyan),
+                size: 22,
+              ),
         onTap: isAdded ? null : onTap,
         dense: true,
         visualDensity: VisualDensity.compact,

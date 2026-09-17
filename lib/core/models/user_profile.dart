@@ -29,7 +29,8 @@ class UserProfile {
         (s) => s.name == json['sex'],
         orElse: () => Sex.male,
       ),
-      birthDate: DateTime.tryParse(json['birth_date'] as String? ?? '') ?? today,
+      birthDate:
+          DateTime.tryParse(json['birth_date'] as String? ?? '') ?? today,
       heightCm: (json['height_cm'] as num?)?.toDouble() ?? 0,
       activityLevel: ActivityLevel.values.firstWhere(
         (a) => a.name == json['activity_level'],
@@ -39,6 +40,7 @@ class UserProfile {
         (g) => g.name == json['goal'],
         orElse: () => Goal.maintain,
       ),
+      targetWeightKg: (json['target_weight_kg'] as num?)?.toDouble(),
       macroSplit: json['macro_split'] is Map<String, dynamic>
           ? MacroSplit.fromMap(json['macro_split'] as Map<String, dynamic>)
           : const MacroSplit.defaultSplit(),
@@ -131,15 +133,10 @@ enum Goal {
 /// 2. Grasa    = weightKg × fatGPerKg    → kcal = grams × 9
 /// 3. Carbos   = (targetKcal − proteinKcal − fatKcal) / 4
 class MacroSplit {
-  const MacroSplit({
-    required this.proteinGPerKg,
-    required this.fatGPerKg,
-  });
+  const MacroSplit({required this.proteinGPerKg, required this.fatGPerKg});
 
   /// Defaults: 2.0g/kg proteína, 1.0g/kg grasa
-  const MacroSplit.defaultSplit()
-      : proteinGPerKg = 2.0,
-        fatGPerKg = 1.0;
+  const MacroSplit.defaultSplit() : proteinGPerKg = 2.0, fatGPerKg = 1.0;
 
   /// Convierte un map JSONB de `macro_split` a [MacroSplit]. Los valores
   /// faltantes/deformados caen a los defaults (2.0/1.0).
@@ -165,7 +162,7 @@ class MacroSplit {
 
   /// Convierte a Map para guardar en Supabase (JSONB).
   Map<String, double> toMap() => {
-        'protein_g_per_kg': proteinGPerKg,
-        'fat_g_per_kg': fatGPerKg,
-      };
+    'protein_g_per_kg': proteinGPerKg,
+    'fat_g_per_kg': fatGPerKg,
+  };
 }

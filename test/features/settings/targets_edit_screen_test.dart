@@ -19,16 +19,16 @@ void main() {
   late FakeMealLogRepository mealRepo;
 
   UserProfile profile() => UserProfile(
-        id: 'user-123',
-        email: 'test@example.com',
-        fullName: 'Ana',
-        sex: Sex.female,
-        birthDate: DateTime(1990, 5, 20),
-        heightCm: 165.0,
-        activityLevel: ActivityLevel.moderate,
-        goal: Goal.maintain,
-        macroSplit: const MacroSplit.defaultSplit(),
-      );
+    id: 'user-123',
+    email: 'test@example.com',
+    fullName: 'Ana',
+    sex: Sex.female,
+    birthDate: DateTime(1990, 5, 20),
+    heightCm: 165.0,
+    activityLevel: ActivityLevel.moderate,
+    goal: Goal.maintain,
+    macroSplit: const MacroSplit.defaultSplit(),
+  );
 
   Widget buildScreen() {
     return ProviderScope(
@@ -37,9 +37,7 @@ void main() {
         weightRepositoryProvider.overrideWithValue(weightRepo),
         mealLogRepositoryProvider.overrideWithValue(mealRepo),
       ],
-      child: const MaterialApp(
-        home: TargetsEditScreen(),
-      ),
+      child: const MaterialApp(home: TargetsEditScreen()),
     );
   }
 
@@ -69,7 +67,9 @@ void main() {
     expect(find.textContaining('165.0'), findsOneWidget);
   });
 
-  testWidgets('sin registro de peso muestra el hint y default 70', (tester) async {
+  testWidgets('sin registro de peso muestra el hint y default 70', (
+    tester,
+  ) async {
     _setTallViewport(tester);
     profileRepo.profile = profile();
 
@@ -117,8 +117,9 @@ void main() {
     expect(find.text('Objetivos actualizados'), findsOneWidget);
   });
 
-  testWidgets('sin registro de peso y sin editar: NO registra weight_log',
-      (tester) async {
+  testWidgets('sin registro de peso y sin editar: NO registra weight_log', (
+    tester,
+  ) async {
     _setTallViewport(tester);
     profileRepo.profile = profile();
     // Sin registro previo (default 70.0 ≠ null de carga) pero el usuario NO
@@ -135,8 +136,9 @@ void main() {
     expect(find.text('Objetivos actualizados'), findsOneWidget);
   });
 
-  testWidgets('sin registro y el usuario edita el peso: registra el editado',
-      (tester) async {
+  testWidgets('sin registro y el usuario edita el peso: registra el editado', (
+    tester,
+  ) async {
     _setTallViewport(tester);
     profileRepo.profile = profile();
     weightRepo.entries = [];
@@ -155,6 +157,41 @@ void main() {
     expect(weightRepo.lastAddedWeightKg, 75.0);
     expect(find.text('Objetivos actualizados'), findsOneWidget);
   });
+
+  testWidgets(
+    'peso objetivo prellenado del perfil, editable y persistido al guardar',
+    (tester) async {
+      _setTallViewport(tester);
+      // `target_weight_kg` viene en el perfil → campo prellenado (60.0).
+      profileRepo.profile = profile().copyWith(targetWeightKg: 60.0);
+      weightRepo.entries = [
+        WeightEntry(
+          id: 'w-1',
+          weightKg: 70.5,
+          source: 'manual',
+          loggedAt: DateTime(2026, 8, 1),
+        ),
+      ];
+
+      await tester.pumpWidget(buildScreen());
+      await tester.pumpAndSettle();
+
+      // Campo 'Peso objetivo' prellenado con el valor del perfil.
+      expect(find.textContaining('60.0'), findsOneWidget);
+
+      // Editar el campo 'Peso objetivo' (segundo TextFormField) a 62.5 kg.
+      await tester.enterText(find.byType(TextFormField).at(1), '62.5');
+      await tester.pump();
+
+      await tester.tap(find.text('Guardar'));
+      await tester.pumpAndSettle();
+
+      // El upsert incluye el nuevo target_weight_kg.
+      expect(profileRepo.updateCount, 1);
+      expect(profileRepo.lastTargetWeightKg, 62.5);
+      expect(find.text('Objetivos actualizados'), findsOneWidget);
+    },
+  );
 
   testWidgets('no desborda a 360dp de ancho', (tester) async {
     // Viewport angosto realista: un overflow horizontal aquí lanza excepción
@@ -201,8 +238,9 @@ void main() {
     expect(find.text('No se pudo guardar'), findsOneWidget);
   });
 
-  testWidgets('error al guardar metas diarias muestra "No se pudo guardar"',
-      (tester) async {
+  testWidgets('error al guardar metas diarias muestra "No se pudo guardar"', (
+    tester,
+  ) async {
     _setTallViewport(tester);
     profileRepo.profile = profile();
     weightRepo.entries = [

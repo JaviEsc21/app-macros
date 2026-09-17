@@ -107,16 +107,24 @@ class _FoodsScreenState extends ConsumerState<FoodsScreen> {
               // Contador
               if (!_isLoading)
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
-                    color: AppColors.neonCyan.withValues(alpha: 0.1),
+                    color: AppMacroColors.resolve(
+                      context,
+                      AppColors.neonCyan,
+                    ).withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
                     '${_filteredFoods.length}',
                     style: TextStyle(
-                      color: AppColors.neonCyan,
+                      color: AppMacroColors.resolve(
+                        context,
+                        AppColors.neonCyan,
+                      ),
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
@@ -128,8 +136,14 @@ class _FoodsScreenState extends ConsumerState<FoodsScreen> {
                 onPressed: () => context.push('/scanner'),
                 icon: const Icon(Icons.qr_code_scanner_rounded),
                 style: IconButton.styleFrom(
-                  backgroundColor: AppColors.neonCyan.withValues(alpha: 0.15),
-                  foregroundColor: AppColors.neonCyan,
+                  backgroundColor: AppMacroColors.resolve(
+                    context,
+                    AppColors.neonCyan,
+                  ).withValues(alpha: 0.15),
+                  foregroundColor: AppMacroColors.resolve(
+                    context,
+                    AppColors.neonCyan,
+                  ),
                 ),
               ),
             ],
@@ -170,7 +184,7 @@ class _FoodsScreenState extends ConsumerState<FoodsScreen> {
               _CategoryChip(
                 label: 'Todos',
                 icon: Icons.grid_view_rounded,
-                color: AppColors.neonCyan,
+                color: AppMacroColors.resolve(context, AppColors.neonCyan),
                 isSelected: _selectedCategory == null,
                 onTap: () => _onCategoryChanged(null),
               ),
@@ -181,9 +195,8 @@ class _FoodsScreenState extends ConsumerState<FoodsScreen> {
                   icon: cat.icon,
                   color: cat.color,
                   isSelected: _selectedCategory == cat,
-                  onTap: () => _onCategoryChanged(
-                    _selectedCategory == cat ? null : cat,
-                  ),
+                  onTap: () =>
+                      _onCategoryChanged(_selectedCategory == cat ? null : cat),
                 ),
                 const SizedBox(width: 8),
               ],
@@ -198,23 +211,23 @@ class _FoodsScreenState extends ConsumerState<FoodsScreen> {
           child: _isLoading
               ? const Center(child: CircularProgressIndicator())
               : _filteredFoods.isEmpty
-                  ? _buildEmptyState(theme)
-                  : RefreshIndicator(
-                      onRefresh: _loadFoods,
-                      child: ListView.builder(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        itemCount: _filteredFoods.length,
-                        itemBuilder: (context, index) {
-                          final food = _filteredFoods[index];
-                          return _FoodTile(
-                            food: food,
-                            onTap: () => context
-                                .push('/foods/detail', extra: food)
-                                .then((_) => _loadFoods()),
-                          );
-                        },
-                      ),
-                    ),
+              ? _buildEmptyState(theme)
+              : RefreshIndicator(
+                  onRefresh: _loadFoods,
+                  child: ListView.builder(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    itemCount: _filteredFoods.length,
+                    itemBuilder: (context, index) {
+                      final food = _filteredFoods[index];
+                      return _FoodTile(
+                        food: food,
+                        onTap: () => context
+                            .push('/foods/detail', extra: food)
+                            .then((_) => _loadFoods()),
+                      );
+                    },
+                  ),
+                ),
         ),
       ],
     );
@@ -225,10 +238,11 @@ class _FoodsScreenState extends ConsumerState<FoodsScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.restaurant_rounded,
-              size: 64,
-              color:
-                  theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4)),
+          Icon(
+            Icons.restaurant_rounded,
+            size: 64,
+            color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+          ),
           const SizedBox(height: 12),
           Text(
             _query.isEmpty && _selectedCategory == null
@@ -372,15 +386,20 @@ class _FoodTile extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     _MicroCircle(
-                        label: 'P',
-                        value: food.proteinG,
-                        color: AppColors.protein),
+                      label: 'P',
+                      value: food.proteinG,
+                      color: AppColors.protein,
+                    ),
                     _MicroCircle(
-                        label: 'C',
-                        value: food.carbsG,
-                        color: AppColors.carbs),
+                      label: 'C',
+                      value: food.carbsG,
+                      color: AppColors.carbs,
+                    ),
                     _MicroCircle(
-                        label: 'G', value: food.fatG, color: AppColors.fat),
+                      label: 'G',
+                      value: food.fatG,
+                      color: AppColors.fat,
+                    ),
                   ],
                 ),
               ),
@@ -394,7 +413,7 @@ class _FoodTile extends StatelessWidget {
                   textAlign: TextAlign.end,
                   style: theme.textTheme.bodySmall?.copyWith(
                     fontWeight: FontWeight.bold,
-                    color: AppColors.calories,
+                    color: AppMacroColors.resolve(context, AppColors.calories),
                   ),
                 ),
               ),
@@ -421,29 +440,39 @@ class _MicroCircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final resolvedColor = AppMacroColors.resolve(context, color);
     return Container(
       width: 34,
       height: 34,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: color.withValues(alpha: 0.15),
-        border: Border.all(color: color.withValues(alpha: 0.4), width: 1.2),
+        color: resolvedColor.withValues(alpha: 0.15),
+        border: Border.all(
+          color: resolvedColor.withValues(alpha: 0.4),
+          width: 1.2,
+        ),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(label,
-              style: TextStyle(
-                  fontSize: 8,
-                  fontWeight: FontWeight.w800,
-                  color: color,
-                  height: 1)),
-          Text(value.toStringAsFixed(0),
-              style: TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w700,
-                  color: color,
-                  height: 1.1)),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 8,
+              fontWeight: FontWeight.w800,
+              color: resolvedColor,
+              height: 1,
+            ),
+          ),
+          Text(
+            value.toStringAsFixed(0),
+            style: TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+              color: resolvedColor,
+              height: 1.1,
+            ),
+          ),
         ],
       ),
     );

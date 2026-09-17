@@ -15,9 +15,9 @@ class FatSecretClient {
     required String clientId,
     required String clientSecret,
     http.Client? httpClient,
-  })  : _clientId = clientId,
-        _clientSecret = clientSecret,
-        _httpClient = httpClient ?? http.Client();
+  }) : _clientId = clientId,
+       _clientSecret = clientSecret,
+       _httpClient = httpClient ?? http.Client();
 
   final String _clientId;
   final String _clientSecret;
@@ -39,9 +39,7 @@ class FatSecretClient {
 
     final response = await _httpClient.post(
       Uri.parse(_tokenUrl),
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
+      headers: {'Content-Type': 'application/x-www-form-urlencoded'},
       body: {
         'grant_type': 'client_credentials',
         'client_id': _clientId,
@@ -79,9 +77,7 @@ class FatSecretClient {
 
     final response = await _httpClient.get(
       uri,
-      headers: {
-        'Authorization': 'Bearer $token',
-      },
+      headers: {'Authorization': 'Bearer $token'},
     );
 
     if (response.statusCode != 200) {
@@ -119,7 +115,10 @@ class FatSecretClient {
         id: 'fatsecret_$foodId',
         name: foodName,
         brand: item['brand_name'] as String?,
-        source: FoodSource.user, // Temporalmente user, se puede cambiar
+        // source=fatsecret: los resultados de búsqueda NO se persisten en el
+        // catálogo (id `fatsecret_*`), así que en el detalle no son
+        // editables/eliminables (correcto, `_canEdit`/`_canDelete` = user).
+        source: FoodSource.fatsecret,
         externalId: foodId,
         servingSizeG: 100,
         caloriesKcal: parsed['calories'] ?? 0,

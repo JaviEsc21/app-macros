@@ -15,9 +15,11 @@ void main() {
       ProfileRepository(supabase: (supabase ?? fake).client);
 
   setUp(() async {
-    fake = FakeSupabase(handler: (request) {
-      return fakeJsonResponse('null', 200, request: request);
-    });
+    fake = FakeSupabase(
+      handler: (request) {
+        return fakeJsonResponse('null', 200, request: request);
+      },
+    );
     await fake.signIn();
     fake.requests.clear();
   });
@@ -50,23 +52,21 @@ void main() {
     test('parsea la fila en UserProfile (nombres y macro_split)', () async {
       final repo = buildRepository();
       fake.handler = (request) => fakeJsonResponse(
-            jsonEncode({
-              'id': fakeAuthUserId,
-              'email': 'test@example.com',
-              'full_name': 'Test User',
-              'sex': 'female',
-              'birth_date': '1990-05-20',
-              'height_cm': 165.0,
-              'activity_level': 'very',
-              'goal': 'lose',
-              'macro_split': {
-                'protein_g_per_kg': 2.2,
-                'fat_g_per_kg': 0.8,
-              },
-            }),
-            200,
-            request: request,
-          );
+        jsonEncode({
+          'id': fakeAuthUserId,
+          'email': 'test@example.com',
+          'full_name': 'Test User',
+          'sex': 'female',
+          'birth_date': '1990-05-20',
+          'height_cm': 165.0,
+          'activity_level': 'very',
+          'goal': 'lose',
+          'target_weight_kg': 58.0,
+          'macro_split': {'protein_g_per_kg': 2.2, 'fat_g_per_kg': 0.8},
+        }),
+        200,
+        request: request,
+      );
 
       final profile = await repo.get();
 
@@ -76,6 +76,7 @@ void main() {
       expect(profile.birthDate, DateTime(1990, 5, 20));
       expect(profile.activityLevel, ActivityLevel.very);
       expect(profile.goal, Goal.lose);
+      expect(profile.targetWeightKg, 58.0);
       expect(profile.macroSplit.proteinGPerKg, 2.2);
       expect(profile.macroSplit.fatGPerKg, 0.8);
     });
@@ -92,8 +93,7 @@ void main() {
   group('ProfileRepository.update', () {
     test('mapea solo los campos no-null + id del usuario (upsert)', () async {
       final repo = buildRepository();
-      fake.handler = (request) =>
-          fakeJsonResponse('[]', 200, request: request);
+      fake.handler = (request) => fakeJsonResponse('[]', 200, request: request);
 
       await repo.update(
         fullName: 'Nuevo',
@@ -125,8 +125,7 @@ void main() {
 
     test('no envía campos nulos', () async {
       final repo = buildRepository();
-      fake.handler = (request) =>
-          fakeJsonResponse('[]', 200, request: request);
+      fake.handler = (request) => fakeJsonResponse('[]', 200, request: request);
 
       // Solo cambia la altura → solo `height_cm` (y `id`) en el payload.
       await repo.update(heightCm: 175.0);
@@ -137,16 +136,26 @@ void main() {
       expect(body['height_cm'], 175.0);
     });
 
+    test('incluye target_weight_kg cuando se pasa', () async {
+      final repo = buildRepository();
+      fake.handler = (request) => fakeJsonResponse('[]', 200, request: request);
+
+      await repo.update(targetWeightKg: 75.5);
+
+      final req = fake.requests.single;
+      expect(req.method, 'POST');
+      expect(req.url.path, '/rest/v1/profiles');
+      final body = jsonDecode(req.body) as Map<String, dynamic>;
+      expect(body['target_weight_kg'], 75.5);
+    });
+
     test('lanza StateError sin sesión', () async {
       final anon = FakeSupabase(
         handler: (request) => fakeJsonResponse('[]', 200, request: request),
       );
       final repo = ProfileRepository(supabase: anon.client);
 
-      await expectLater(
-        repo.update(heightCm: 170),
-        throwsStateError,
-      );
+      await expectLater(repo.update(heightCm: 170), throwsStateError);
       expect(anon.requests, isEmpty);
     });
   });

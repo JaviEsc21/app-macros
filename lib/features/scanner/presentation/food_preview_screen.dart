@@ -93,9 +93,9 @@ class _FoodPreviewScreenState extends ConsumerState<FoodPreviewScreen> {
   Future<void> _save() async {
     final name = _nameController.text.trim();
     if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('El nombre es obligatorio')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('El nombre es obligatorio')));
       return;
     }
 
@@ -144,9 +144,8 @@ class _FoodPreviewScreenState extends ConsumerState<FoodPreviewScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al guardar: $e')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Error al guardar: $e')));
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -201,8 +200,8 @@ class _FoodPreviewScreenState extends ConsumerState<FoodPreviewScreen> {
             Text(
               'Macros por 100g',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: AppColors.calories,
-                  ),
+                color: AppMacroColors.resolve(context, AppColors.calories),
+              ),
             ),
             const SizedBox(height: 12),
             _buildMacroField(
@@ -248,8 +247,8 @@ class _FoodPreviewScreenState extends ConsumerState<FoodPreviewScreen> {
             Text(
               'Nutrientes secundarios',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: AppColors.fiber,
-                  ),
+                color: AppMacroColors.resolve(context, AppColors.fiber),
+              ),
             ),
             const SizedBox(height: 12),
             Row(
@@ -330,16 +329,17 @@ class _FoodPreviewScreenState extends ConsumerState<FoodPreviewScreen> {
     Color color,
     IconData icon,
   ) {
+    final resolvedColor = AppMacroColors.resolve(context, color);
     return TextField(
       controller: controller,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       decoration: InputDecoration(
         labelText: label,
-        prefixIcon: Icon(icon, size: 18, color: color),
-        labelStyle: TextStyle(color: color.withValues(alpha: 0.8)),
+        prefixIcon: Icon(icon, size: 18, color: resolvedColor),
+        labelStyle: TextStyle(color: resolvedColor.withValues(alpha: 0.8)),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: color, width: 2),
+          borderSide: BorderSide(color: resolvedColor, width: 2),
         ),
       ),
     );
@@ -353,12 +353,13 @@ class _SourceChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (label, color) = switch (source) {
+    final (label, rawColor) = switch (source) {
       FoodSource.ocr => ('OCR', AppColors.neonCyan),
       FoodSource.openfoodfacts => ('Open Food Facts', AppColors.neonGreen),
       FoodSource.user => ('Manual', AppColors.neonAmber),
       FoodSource.fatsecret => ('FatSecret', AppColors.neonPurple),
     };
+    final color = AppMacroColors.resolve(context, rawColor);
 
     return Row(
       children: [

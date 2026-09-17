@@ -201,14 +201,17 @@ class _FoodDetailScreenState extends ConsumerState<FoodDetailScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: AppColors.neonCyan.withValues(alpha: 0.1),
+                color: AppMacroColors.resolve(
+                  context,
+                  AppColors.neonCyan,
+                ).withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
                 'Fuente: ${food.source.label}',
                 style: TextStyle(
                   fontSize: 12,
-                  color: AppColors.neonCyan,
+                  color: AppMacroColors.resolve(context, AppColors.neonCyan),
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -222,9 +225,15 @@ class _FoodDetailScreenState extends ConsumerState<FoodDetailScreen> {
                 height: 140,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppColors.calories.withValues(alpha: 0.1),
+                  color: AppMacroColors.resolve(
+                    context,
+                    AppColors.calories,
+                  ).withValues(alpha: 0.1),
                   border: Border.all(
-                    color: AppColors.calories.withValues(alpha: 0.3),
+                    color: AppMacroColors.resolve(
+                      context,
+                      AppColors.calories,
+                    ).withValues(alpha: 0.3),
                     width: 2,
                   ),
                 ),
@@ -235,13 +244,19 @@ class _FoodDetailScreenState extends ConsumerState<FoodDetailScreen> {
                       '${food.caloriesKcal.round()}',
                       style: theme.textTheme.headlineLarge?.copyWith(
                         fontWeight: FontWeight.bold,
-                        color: AppColors.calories,
+                        color: AppMacroColors.resolve(
+                          context,
+                          AppColors.calories,
+                        ),
                       ),
                     ),
                     Text(
                       'kcal',
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: AppColors.calories,
+                        color: AppMacroColors.resolve(
+                          context,
+                          AppColors.calories,
+                        ),
                       ),
                     ),
                   ],
@@ -336,12 +351,16 @@ class _BigMacroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final resolvedColor = AppMacroColors.resolve(context, color);
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
+        color: resolvedColor.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withValues(alpha: 0.3), width: 1),
+        border: Border.all(
+          color: resolvedColor.withValues(alpha: 0.3),
+          width: 1,
+        ),
       ),
       child: Column(
         children: [
@@ -349,10 +368,10 @@ class _BigMacroCard extends StatelessWidget {
             value.toStringAsFixed(1),
             style: theme.textTheme.headlineSmall?.copyWith(
               fontWeight: FontWeight.bold,
-              color: color,
+              color: resolvedColor,
             ),
           ),
-          Text(unit, style: TextStyle(fontSize: 12, color: color)),
+          Text(unit, style: TextStyle(fontSize: 12, color: resolvedColor)),
           const SizedBox(height: 4),
           Text(
             label,

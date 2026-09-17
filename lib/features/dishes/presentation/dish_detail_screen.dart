@@ -55,9 +55,7 @@ class _DishDetailScreenState extends State<DishDetailScreen> {
       sugar: d.totalSugarG,
       sodium: d.totalSodiumMg,
     );
-    return _showPerServing
-        ? totals.perServing(d.servings)
-        : totals;
+    return _showPerServing ? totals.perServing(d.servings) : totals;
   }
 
   @override
@@ -72,8 +70,7 @@ class _DishDetailScreenState extends State<DishDetailScreen> {
             // Toggle favorito
             IconButton(
               onPressed: () async {
-                await _repo.toggleFavorite(
-                    _dish!.id, _dish!.isFavorite);
+                await _repo.toggleFavorite(_dish!.id, _dish!.isFavorite);
                 _loadDish();
               },
               icon: Icon(
@@ -98,16 +95,14 @@ class _DishDetailScreenState extends State<DishDetailScreen> {
                     await _repo.duplicateDish(_dish!.id);
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                            content: Text('Platillo duplicado')),
+                        const SnackBar(content: Text('Platillo duplicado')),
                       );
                       context.pop();
                     }
                   } catch (e) {
                     if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Error: $e')),
-                      );
+                      ScaffoldMessenger.of(context)
+                          .showSnackBar(SnackBar(content: Text('Error: $e')));
                     }
                   }
                 } else if (value == 'delete') {
@@ -129,11 +124,16 @@ class _DishDetailScreenState extends State<DishDetailScreen> {
                   value: 'delete',
                   child: Row(
                     children: [
-                      Icon(Icons.delete_rounded,
-                          size: 20, color: Colors.redAccent),
+                      Icon(
+                        Icons.delete_rounded,
+                        size: 20,
+                        color: Colors.redAccent,
+                      ),
                       SizedBox(width: 8),
-                      Text('Eliminar',
-                          style: TextStyle(color: Colors.redAccent)),
+                      Text(
+                        'Eliminar',
+                        style: TextStyle(color: Colors.redAccent),
+                      ),
                     ],
                   ),
                 ),
@@ -145,116 +145,120 @@ class _DishDetailScreenState extends State<DishDetailScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _dish == null
-              ? const Center(child: Text('Platillo no encontrado'))
-              : RefreshIndicator(
-                  onRefresh: _loadDish,
-                  child: ListView(
-                    padding: const EdgeInsets.all(16),
+          ? const Center(child: Text('Platillo no encontrado'))
+          : RefreshIndicator(
+              onRefresh: _loadDish,
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  // ─── Info general ───
+                  if (_dish!.description != null &&
+                      _dish!.description!.isNotEmpty) ...[
+                    Text(
+                      _dish!.description!,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+
+                  // ─── Toggle Totales ↔ Por ración ───
+                  if (_dish!.servings > 1) ...[
+                    const SizedBox(height: 12),
+                    SegmentedButton<bool>(
+                      segments: const [
+                        ButtonSegment(
+                          value: false,
+                          label: Text('Totales'),
+                          icon: Icon(Icons.restaurant_rounded, size: 16),
+                        ),
+                        ButtonSegment(
+                          value: true,
+                          label: Text('Por ración'),
+                          icon: Icon(Icons.restaurant_menu_rounded, size: 16),
+                        ),
+                      ],
+                      selected: {_showPerServing},
+                      onSelectionChanged: (selection) {
+                        setState(() {
+                          _showPerServing = selection.first;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+
+                  // ─── Macros (totales o por ración) ───
+                  DishMacroCard(
+                    title: _showPerServing
+                        ? 'Por ración (${_dish!.servings})'
+                        : 'Totales',
+                    totals: _dishTotals,
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  // ─── Ingredientes ───
+                  Row(
                     children: [
-                      // ─── Info general ───
-                      if (_dish!.description != null &&
-                          _dish!.description!.isNotEmpty) ...[
-                        Text(
-                          _dish!.description!,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
+                      Text(
+                        'Ingredientes',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
                         ),
-                        const SizedBox(height: 12),
-                      ],
-
-                      // ─── Toggle Totales ↔ Por ración ───
-                      if (_dish!.servings > 1) ...[
-                        const SizedBox(height: 12),
-                        SegmentedButton<bool>(
-                          segments: const [
-                            ButtonSegment(
-                              value: false,
-                              label: Text('Totales'),
-                              icon: Icon(Icons.restaurant_rounded, size: 16),
-                            ),
-                            ButtonSegment(
-                              value: true,
-                              label: Text('Por ración'),
-                              icon: Icon(Icons.restaurant_menu_rounded,
-                                  size: 16),
-                            ),
-                          ],
-                          selected: {_showPerServing},
-                          onSelectionChanged: (selection) {
-                            setState(() {
-                              _showPerServing = selection.first;
-                            });
-                          },
+                      ),
+                      const Spacer(),
+                      Text(
+                        '${_dish!.ingredients.length}',
+                        style: TextStyle(
+                          color: AppMacroColors.resolve(
+                            context,
+                            AppColors.neonPurple,
+                          ),
+                          fontWeight: FontWeight.w700,
                         ),
-                        const SizedBox(height: 12),
-                      ],
-
-                      // ─── Macros (totales o por ración) ───
-                      DishMacroCard(
-                        title: _showPerServing
-                            ? 'Por ración (${_dish!.servings})'
-                            : 'Totales',
-                        totals: _dishTotals,
                       ),
-
-                      const SizedBox(height: 20),
-
-                      // ─── Ingredientes ───
-                      Row(
-                        children: [
-                          Text(
-                            'Ingredientes',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const Spacer(),
-                          Text(
-                            '${_dish!.ingredients.length}',
-                            style: TextStyle(
-                              color: AppColors.neonPurple,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-
-                      if (_dish!.ingredients.isEmpty)
-                        Container(
-                          padding: const EdgeInsets.all(20),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.surfaceContainerHigh,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            'Sin ingredientes',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        )
-                      else
-                        ...List.generate(_dish!.ingredients.length, (i) {
-                          final ing = _dish!.ingredients[i];
-                          return _IngredientDetailTile(
-                            ingredient: ing,
-                            onRemove: () async {
-                              await _repo.removeIngredient(ing.id);
-                              _loadDish();
-                            },
-                            onEditGrams: (newGrams) async {
-                              await _repo.updateIngredientQuantity(
-                                  ing.id, newGrams);
-                              _loadDish();
-                            },
-                          );
-                        }),
                     ],
                   ),
-                ),
+                  const SizedBox(height: 8),
+
+                  if (_dish!.ingredients.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        'Sin ingredientes',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    )
+                  else
+                    ...List.generate(_dish!.ingredients.length, (i) {
+                      final ing = _dish!.ingredients[i];
+                      return _IngredientDetailTile(
+                        ingredient: ing,
+                        onRemove: () async {
+                          await _repo.removeIngredient(ing.id);
+                          _loadDish();
+                        },
+                        onEditGrams: (newGrams) async {
+                          await _repo.updateIngredientQuantity(
+                            ing.id,
+                            newGrams,
+                          );
+                          _loadDish();
+                        },
+                      );
+                    }),
+                ],
+              ),
+            ),
     );
   }
 
@@ -263,8 +267,7 @@ class _DishDetailScreenState extends State<DishDetailScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Eliminar platillo'),
-        content:
-            Text('¿Eliminar "${_dish!.name}" y todos sus ingredientes?'),
+        content: Text('¿Eliminar "${_dish!.name}" y todos sus ingredientes?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -278,9 +281,7 @@ class _DishDetailScreenState extends State<DishDetailScreen> {
                 context.pop();
               }
             },
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.redAccent,
-            ),
+            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
             child: const Text('Eliminar'),
           ),
         ],
@@ -361,16 +362,22 @@ class _IngredientDetailTile extends StatelessWidget {
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.center,
-                      child:
-                          _Micro('P', ingredient.calcProteinG, AppColors.protein),
+                      child: _Micro(
+                        'P',
+                        ingredient.calcProteinG,
+                        AppColors.protein,
+                      ),
                     ),
                   ),
                   Expanded(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.center,
-                      child:
-                          _Micro('C', ingredient.calcCarbsG, AppColors.carbs),
+                      child: _Micro(
+                        'C',
+                        ingredient.calcCarbsG,
+                        AppColors.carbs,
+                      ),
                     ),
                   ),
                   Expanded(
@@ -399,21 +406,28 @@ class _Micro extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final resolvedColor = AppMacroColors.resolve(context, color);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label,
-            style: TextStyle(
-                fontSize: 7,
-                fontWeight: FontWeight.w800,
-                color: color,
-                height: 1)),
-        Text(value.toStringAsFixed(1),
-            style: TextStyle(
-                fontSize: 8,
-                fontWeight: FontWeight.w600,
-                color: color,
-                height: 1.2)),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 7,
+            fontWeight: FontWeight.w800,
+            color: resolvedColor,
+            height: 1,
+          ),
+        ),
+        Text(
+          value.toStringAsFixed(1),
+          style: TextStyle(
+            fontSize: 8,
+            fontWeight: FontWeight.w600,
+            color: resolvedColor,
+            height: 1.2,
+          ),
+        ),
       ],
     );
   }

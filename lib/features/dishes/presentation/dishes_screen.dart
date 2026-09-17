@@ -39,6 +39,7 @@ class _DishesScreenState extends State<DishesScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final purple = AppMacroColors.resolve(context, AppColors.neonPurple);
 
     return Column(
       children: [
@@ -57,16 +58,18 @@ class _DishesScreenState extends State<DishesScreen> {
               ),
               if (!_isLoading)
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
-                    color: AppColors.neonPurple.withValues(alpha: 0.1),
+                    color: purple.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
                     '${_dishes.length}',
                     style: TextStyle(
-                      color: AppColors.neonPurple,
+                      color: purple,
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                     ),
@@ -74,11 +77,12 @@ class _DishesScreenState extends State<DishesScreen> {
                 ),
               const SizedBox(width: 8),
               IconButton(
-                onPressed: () => context.push('/dishes/new').then((_) => _loadDishes()),
+                onPressed: () =>
+                    context.push('/dishes/new').then((_) => _loadDishes()),
                 icon: const Icon(Icons.add_rounded),
                 style: IconButton.styleFrom(
-                  backgroundColor: AppColors.neonPurple.withValues(alpha: 0.15),
-                  foregroundColor: AppColors.neonPurple,
+                  backgroundColor: purple.withValues(alpha: 0.15),
+                  foregroundColor: purple,
                 ),
               ),
             ],
@@ -92,23 +96,23 @@ class _DishesScreenState extends State<DishesScreen> {
           child: _isLoading
               ? const Center(child: CircularProgressIndicator())
               : _dishes.isEmpty
-                  ? _buildEmptyState(theme)
-                  : RefreshIndicator(
-                      onRefresh: _loadDishes,
-                      child: ListView.builder(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        itemCount: _dishes.length,
-                        itemBuilder: (context, index) {
-                          final dish = _dishes[index];
-                          return _DishTile(
-                            dish: dish,
-                            onTap: () => context
-                                .push('/dishes/${dish.id}')
-                                .then((_) => _loadDishes()),
-                          );
-                        },
-                      ),
-                    ),
+              ? _buildEmptyState(theme)
+              : RefreshIndicator(
+                  onRefresh: _loadDishes,
+                  child: ListView.builder(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    itemCount: _dishes.length,
+                    itemBuilder: (context, index) {
+                      final dish = _dishes[index];
+                      return _DishTile(
+                        dish: dish,
+                        onTap: () => context
+                            .push('/dishes/${dish.id}')
+                            .then((_) => _loadDishes()),
+                      );
+                    },
+                  ),
+                ),
         ),
       ],
     );
@@ -119,9 +123,11 @@ class _DishesScreenState extends State<DishesScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.restaurant_menu_rounded,
-              size: 64,
-              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4)),
+          Icon(
+            Icons.restaurant_menu_rounded,
+            size: 64,
+            color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+          ),
           const SizedBox(height: 12),
           Text(
             'No hay platillos',
@@ -138,7 +144,8 @@ class _DishesScreenState extends State<DishesScreen> {
           ),
           const SizedBox(height: 16),
           FilledButton.icon(
-            onPressed: () => context.push('/dishes/new').then((_) => _loadDishes()),
+            onPressed: () =>
+                context.push('/dishes/new').then((_) => _loadDishes()),
             icon: const Icon(Icons.add_rounded),
             label: const Text('Crear platillo'),
           ),
@@ -157,6 +164,7 @@ class _DishTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final purple = AppMacroColors.resolve(context, AppColors.neonPurple);
 
     return Card(
       child: InkWell(
@@ -171,14 +179,14 @@ class _DishTile extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: AppColors.neonPurple.withValues(alpha: 0.1),
+                  color: purple.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
                   dish.isFavorite
                       ? Icons.favorite_rounded
                       : Icons.restaurant_menu_rounded,
-                  color: dish.isFavorite ? Colors.redAccent : AppColors.neonPurple,
+                  color: dish.isFavorite ? Colors.redAccent : purple,
                   size: 22,
                 ),
               ),
@@ -214,11 +222,20 @@ class _DishTile extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     _MicroCircle(
-                        label: 'P', value: dish.totalProteinG, color: AppColors.protein),
+                      label: 'P',
+                      value: dish.totalProteinG,
+                      color: AppColors.protein,
+                    ),
                     _MicroCircle(
-                        label: 'C', value: dish.totalCarbsG, color: AppColors.carbs),
+                      label: 'C',
+                      value: dish.totalCarbsG,
+                      color: AppColors.carbs,
+                    ),
                     _MicroCircle(
-                        label: 'G', value: dish.totalFatG, color: AppColors.fat),
+                      label: 'G',
+                      value: dish.totalFatG,
+                      color: AppColors.fat,
+                    ),
                   ],
                 ),
               ),
@@ -232,7 +249,7 @@ class _DishTile extends StatelessWidget {
                   textAlign: TextAlign.end,
                   style: theme.textTheme.bodySmall?.copyWith(
                     fontWeight: FontWeight.bold,
-                    color: AppColors.calories,
+                    color: AppMacroColors.resolve(context, AppColors.calories),
                   ),
                 ),
               ),
@@ -257,29 +274,39 @@ class _MicroCircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final resolvedColor = AppMacroColors.resolve(context, color);
     return Container(
       width: 34,
       height: 34,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: color.withValues(alpha: 0.15),
-        border: Border.all(color: color.withValues(alpha: 0.4), width: 1.2),
+        color: resolvedColor.withValues(alpha: 0.15),
+        border: Border.all(
+          color: resolvedColor.withValues(alpha: 0.4),
+          width: 1.2,
+        ),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(label,
-              style: TextStyle(
-                  fontSize: 8,
-                  fontWeight: FontWeight.w800,
-                  color: color,
-                  height: 1)),
-          Text(value.toStringAsFixed(0),
-              style: TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w700,
-                  color: color,
-                  height: 1.1)),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 8,
+              fontWeight: FontWeight.w800,
+              color: resolvedColor,
+              height: 1,
+            ),
+          ),
+          Text(
+            value.toStringAsFixed(0),
+            style: TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+              color: resolvedColor,
+              height: 1.1,
+            ),
+          ),
         ],
       ),
     );

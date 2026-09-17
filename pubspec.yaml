@@ -48,9 +48,11 @@ dependencies:
   # Fase 3: OCR y Open Food Facts
   google_mlkit_text_recognition: ^0.17.1   # OCR on-device
   mobile_scanner: ^7.4.0                    # Barcode scanner
+  camera: ^0.11.3                           # Preview en vivo + auto-captura (OCR)
   image_picker: ^1.1.2                      # Selección de galería
   permission_handler: ^11.4.0               # Runtime permissions
   http: ^1.2.2                              # Cliente HTTP para OFF
+  image: ^4.3.0                             # Preprocesado para ML Kit: orientación EXIF + crop + upscale
 
   # Fase 5: Garmin Health
   fl_chart: ^1.2.0                          # Gráfica 30 días de peso (tarea 5.5)

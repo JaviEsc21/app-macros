@@ -6,9 +6,18 @@ class ApiConfig {
   ApiConfig._();
 
   // ─── Supabase ───
-  static const supabaseUrl = 'http://10.0.2.2:54321';
-  static const supabaseAnonKey =
-      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0';
+  // URL y anon key parametrizables por build para probar en dispositivo físico
+  // SIN editar código: `flutter build apk --dart-define=SUPABASE_URL=http://<IP>:54321`.
+  // Default: emulador Android (10.0.2.2 = localhost del host visto desde el emulador).
+  static const supabaseUrl = String.fromEnvironment(
+    'SUPABASE_URL',
+    defaultValue: 'http://10.0.2.2:54321',
+  );
+  static const supabaseAnonKey = String.fromEnvironment(
+    'SUPABASE_ANON_KEY',
+    defaultValue:
+        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0',
+  );
 
   // ─── FatSecret Platform (OAuth 2.0) ───
   static const fatSecretClientId = 'REMOVIDO';

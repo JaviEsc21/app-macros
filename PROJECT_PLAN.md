@@ -1,8 +1,8 @@
 # PROJECT_PLAN.md — App de Conteo de Macros y Control de Peso
 
 > **Documento maestro de planificación y arquitectura.**
-> Última actualización: 2026-08-30
-> Estado: **Fase 5 EN PAUSA EXTERNA (2026-08-30).** Garmin suspendió el programa de desarrolladores (sin fecha de reapertura): la tarea 5.1 queda **bloqueada externamente** y el peso se registra de forma **manual** (báscula Garmin Index 2). Nueva decisión **D8** implementada y completa — **"Calorías gastadas del día"**: registro manual activo, preparada para fuente Garmin (Vívosmart 5) futura. **255/255 tests verdes** (refactor UI del Diario a lista plana + gastadas en el resumen §8.3f + dashboard materializado §8.7 + edición de "Mi perfil" y "Objetivos" §8.8 + selector de Tema y Exportar datos en CSV §8.9 + edición de alimentos propios §8.10). Repo git con commits `ec70b7c` (inicial), `71f713f`, `281be1b`, `39f4286` y `9f00a26` (working tree limpio).
+> Última actualización: 2026-09-16
+> Estado: **Fase 5 EN PAUSA EXTERNA (2026-08-30).** Garmin suspendió el programa de desarrolladores (sin fecha de reapertura): la tarea 5.1 queda **bloqueada externamente** y el peso se registra de forma **manual** (báscula Garmin Index 2). Nueva decisión **D8** implementada y completa — **"Calorías gastadas del día"**: registro manual activo, preparada para fuente Garmin (Vívosmart 5) futura. **273/273 tests verdes** (refactor UI del Diario a lista plana + gastadas en el resumen §8.3f + dashboard materializado §8.7 + edición de "Mi perfil" y "Objetivos" §8.8 + selector de Tema y Exportar datos en CSV §8.9 + edición de alimentos propios §8.10 + **deuda consolidada §8.11**: tema claro 7 pantallas + `targetWeightKg` + `FatSecret source` + **OCR reforzado y opción B cerrada §8.14**: doble intento OCR + parseo por geometría + tema claro en `dishes_screen` + aviso modo Barcode + `targetWeightKg` y `FatSecret source` verificados). Repo git con commits `ec70b7c` (inicial), `71f713f`, `281be1b`, `39f4286`, `9f00a26` y el de la deuda consolidada + opción B (§8.14, hash al final de la sesión) (working tree limpio tras el commit).
 
 ---
 
@@ -21,6 +21,7 @@ Todas las decisiones de producto fueron confirmadas explícitamente por el usuar
 | D6 | Monetización | **Ninguna** | Sin paywalls, sin tablas de suscripción |
 | D7 | Social | **No compartir platillos** — todo privado | Sin `is_public`, sin tablas de sharing, RLS estricto por usuario |
 | D8 | Calorías gastadas/día | **En alcance; fuente MANUAL activa + Garmin (Vívosmart 5) como fuente automática futura** (Garmin en pausa). Un valor total por día/usuario, editable (upsert). Balance: `restantes = meta − ingeridas + gastadas` | Tabla `burn_logs` (`UNIQUE(user_id, logged_date)`, CHECK 0–10000, `source` manual/garmin, `garmin_summary_id` listo). UI: fila "Calorías gastadas" integrada en la tarjeta de resumen del Diario (sin bloque separado). Migración `20260830000000_add_burn_logs.sql` |
+| D9 | iOS deep-link `appmacros://garmin/callback` | **FUERA DE ALCANCE** — el usuario solo usa Android. El intent-filter Android ya funciona; el URI scheme iOS (`CFBundleURLTypes` en Info.plist) NO se implementa | Sin configuración iOS. Anotado en Fase 5 (§8.3e, tarea 5.4): "no aplica" mientras no haya dispositivo iOS |
 
 ---
 
@@ -963,6 +964,83 @@ Leyenda: ⬜ no iniciado · 🟡 en curso/bloqueado · ⛔ bloqueado externament
 | FE-6 | Tests | ✅ | 15 nuevos: repo `updateFood` (PATCH filtrado por id+user_id, body sin metadatos, brand null, `StateError` sin sesión, 0 filas → 'Alimento no encontrado', re-lanzado PostgrestException), widget form (prellenado, nombre vacío, guardar→pop(updated)+SnackBar, error 500→SnackBar sin pop, 360×600 sin overflow, ocr→'no se puede editar', porción 0, calorías 0), detalle (botón editar solo user, flujo editar→pop→detalle actualizado). `initializeFakeAppSupabase` una vez por aislado (los archivos corren en isolates separados) |
 
 **Review (2026-08-30):** revisión independiente → **APROBADO CON CORRECCIONES**, todas aplicadas: (1) **[MEDIO]** `updateFood` podía devolver éxito con 0 filas afectadas (falso 'Alimento actualizado'; alcanzable hoy con los ítems FatSecret transitorios editables) → `.select()` + `StateError('Alimento no encontrado')` si `rows.isEmpty`, con nota en el doc-comment y test de 0 filas; (2) **[MENOR]** validación de porción de referencia > 0 (evita persistir `serving_size_g = 0`, que rompería `caloriesFor` por división entre 0); (3) **[MENOR]** tests widget de guarda defensiva (ocr), porción 0 y calorías 0 sin request. **Pendientes anotados (no bloqueantes):** los alimentos FatSecret persistidos con `source=user` siguen siendo editables hoy (transitorio, ver `fatsecret_client.dart:122`; al actualizar el client a `source=fatsecret` quedan excluidos automáticamente); `updateFood` no reporta diferencia explícita entre "no propietario" y "no encontrado" (inalcanzable por RLS, no se implementó).
+
+### 8.12 Prueba en teléfono físico — APK debug + OCR
+
+**Estado (2026-09-12):** ✅ HABILITADO — cambios aplicados y verificados (analyze 0 errores, 257/257 tests verdes). Prueba real de OCR en dispositivo: 1er intento reportó "no hace nada" al tocar Capturar → causa raíz + fix aplicado en nueva sesión (ver §8.13). Re-verificación en el teléfono **pendiente tras reinicio del PC**.
+
+**Contexto:** la app solo se había ejecutado en emulador (URL `http://10.0.2.2:54321`). Para probar el OCR con la cámara real de un teléfono físico se cerraron estos cabos:
+
+1. **`api_config.dart` parametrizado con `--dart-define`** (`SUPABASE_URL` / `SUPABASE_ANON_KEY`, default = emulador `10.0.2.2`). Ya no hay que editar código para cambiar de entorno.
+2. **`AndroidManifest.xml`**: `android:usesCleartextTraffic="true"` (Android 9+ bloquea HTTP plano; Supabase local no usa TLS). TODO documentado en el propio manifest: quitar al migrar a Supabase Cloud (HTTPS).
+
+**Comandos de build para cada vía (IP LAN actual del PC: `192.168.68.114` — puede cambiar con DHCP):**
+- **Vía A — misma Wi-Fi** (recomendada): `flutter build apk --debug --dart-define=SUPABASE_URL=http://192.168.68.114:54321`
+- **Vía B — USB + adb reverse** (sin depender de Wi-Fi): `flutter build apk --debug --dart-define=SUPABASE_URL=http://127.0.0.1:54321` y luego `adb reverse tcp:54321 tcp:54321`
+
+**Verificado en la sesión:** Docker Desktop + `supabase start` operativos; `192.168.68.114:54321` responde (Kong reachable por LAN); firewall de Windows con reglas inbound **Allow** de "Docker Desktop Backend". APK compilado: `build\app\outputs\flutter-apk\app-debug.apk` (vía A).
+
+**Flujo de prueba del OCR en el teléfono:**
+1. Teléfono en la **misma red Wi-Fi** que el PC (vía A).
+2. Conectar por USB con **depuración USB** activa y autorizar el fingerprint RSA (si es primera vez). `adb` no está en PATH → usar `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe devices`.
+3. Instalar: `adb install -r build\app\outputs\flutter-apk\app-debug.apk` (o `flutter install`).
+4. Abrir la app → **registrarse/loguearse** (guardar alimentos exige sesión).
+5. Inicio → **"Escanear etiqueta"** → conceder permiso de cámara → enfocar una etiqueta real → preview editable → guardar.
+6. Confirmar en Studio (`http://127.0.0.1:54323`) que el alimento quedó en `foods`.
+
+**Notas:** ML Kit es on-device (el reconocimiento funciona sin red); Open Food Facts y FatSecret son HTTPS y no requieren cambios. Si el teléfono no conecta a `192.168.68.114:54321`, re-ejecutar `ipconfig` y recompilar con la IP nueva (DHCP) — el resto del stack no cambia.
+
+### 8.13 SESIÓN 2 — Reintento OCR en teléfono (estado al hacer REBOOT del PC, 2026-09-12)
+
+**🛑 CORTE:** el usuario iba a reiniciar el PC. Retomar aquí. Antes de nada: `supabase start` (Docker Desktop se detiene con el PC) y verificar IP (ver pasos abajo).
+
+**Problema reportado por el usuario:** instaló el APK de §8.12, abrió la app, enfocó la tabla nutricional y tocó **Capturar** → "no me tira el mensaje, simplemente no hace nada".
+
+**Causa probable identificada (diagnóstico, no confirmado al 100%):**
+- El escáner abre en modo distinto según la entrada. `FoodsScreen` (pestaña Alimentos, icono y FAB) llama `/scanner` **sin parámetro** → `router.dart` lo resuelve a **Barcode** por defecto.
+- En modo **Barcode** el botón central "Escanear" es **no-op por diseño** (`onTap: () {}`) y el MobileScanner solo reacciona a códigos de barras → apuntando a una tabla nutricional NO pasa nada, exactamente el síntoma reportado.
+- Otros entradas: `DashboardScreen`: "Escanear etiqueta" → `/scanner?mode=ocr` ✅ (la correcta para OCR); "Código de barras" → `/scanner?mode=barcode`.
+
+**Fix aplicado en esta sesión** (`lib/features/scanner/presentation/scanner_screen.dart`, sin commitear — working tree sucio, ver nota abajo):
+1. `_captureFromCamera` endurecido: detiene CameraX (`_scannerController.stop()`) **antes** de abrir la cámara del sistema (conflicto "cámara en uso" conocido en Samsung que causaba intent fallido silencioso), y lo reanuda tras volver (`_resumeScannerIfNeeded()`, guard `isRunning` — sin carreras con el auto-start del widget en `resumed`).
+2. **Feedback en TODOS los caminos** (antes, `picked == null` retornaba en silencio): cancelado → snackbar "No se capturó ninguna foto. Intenta de nuevo."; excepción → "Error al abrir la cámara: $e". `_pickFromGallery` endurecido igual.
+3. **Logs de trazabilidad** `debugPrint('[scanner] …')` en captura, galería, OCR raw (primeros 120 chars) y parseado (kcal/macros/savable) → aparecen en logcat con tag `flutter` para diagnóstico sin debugger.
+4. `import 'dart:async';` añadido (uso de `unawaited`).
+
+**Validado antes del corte:** `flutter analyze --no-fatal-infos` 0 errores (15 infos baseline); `flutter test` 257/257; APK recompilado con vía A e **instalado** (`adb install -r` Success) y app relanzada (`am start -n com.appmacros.app_macros/.MainActivity`). El **ultimo estado en el teléfono ya lleva el fix**.
+
+**Pasos para retomar tras el reboot (en orden):**
+1. Encender Docker Desktop y esperar a que esté listo → `supabase start` (verifica con `supabase status`). El POSTGRES local y el API desaparecen con el reboot.
+2. `ipconfig` → confirmar que la IP LAN sigue siendo `192.168.68.114`. Si cambió (DHCP): recompilar con `--dart-define=SUPABASE_URL=http://<IP-nueva>:54321` — el resto del stack no cambia. Si es la misma, el APK ya instalado en el teléfono sigue válido.
+3. Verificar teléfono conectado: `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe devices` (debe aparecer el ID del teléfono). Reinstalar si se recompiló.
+4. Prueba: **Inicio → "Escanear etiqueta"** (NO desde Alimentos) → toggle superior en **OCR** y texto guía "Encuadra la tabla de información nutricional y toca Capturar" → tocar **Capturar** → debe abrirse la cámara del sistema → foto → "Procesando imagen..." → preview editable → guardar (exige sesión iniciada). Confirmar en Studio `http://127.0.0.1:54323` que quedó en `foods`.
+5. Si sigue fallando: capturar `adb logcat -s flutter:* *:S` (o el tag `flutter`) mientras se toca Capiturar y buscar `[scanner]`. El mensaje del snackbar de error (p. ej. `Error al abrir la cámara: …`) ya identifica el paso fallido.
+6. Posible mejora pendiente (no urgente): evitar el modo Barcode confuso desde Alimentos, p. ej. mostrar un aviso en modo Barcode al tocar el botón central (hoy no-op).
+
+**⚠️ Working tree SIN commitear — no hacer `git reset --hard`:** parche de tema claro (~18 archivos), el fix de §8.13 (scanner_screen.dart), `PROJECT_PLAN.md` y pendiente del commit inicial de §8.5. Revisar con `git status` antes de tocar git. Si se pierde: el fix de scanner está descrito arriba para re-aplicarlo.
+
+### 8.14 SESIÓN 3 — OCR reforzado (doble intento + parseo por geometría) y cierre de la opción B (2026-09-16)
+
+**Estado:** ✅ COMPLETADO y COMMITEADO — **273/273 tests verdes**, `flutter analyze` 0 errores (15 infos baseline ajenas). El usuario confirmó que el OCR en el teléfono **ya funciona "más o menos bien"**.
+
+**OCR — segunda ronda (mejoras aplicadas en la SESIÓN 2 y documentadas aquí):**
+
+| # | Aspecto | Notas |
+|---|---------|-------|
+| OCR-1 | `ImagePreprocessor` (nuevo, `lib/features/scanner/data/image_preprocessor.dart`) | Hornea la orientación EXIF (fotos de cámara suelen traer `Orientation=6`, que rompía el OCR), recorta la región central y redimensiona a ~2600 px para agrandar el texto de la tabla. `prepare()` devuelve `PreparedImage` con flags `wasRotated`/`wasResized`. Test: `image_preprocessor_test.dart` |
+| OCR-2 | Doble intento en `_processOcrPath` | 1) imagen preprocesada → 2) imagen ORIGINAL (fallback para capturas ya limpias). Gana el mejor parseo guardable y coherente (`best` por `_isAcceptable`) |
+| OCR-3 | Parseo por GEOMETRÍA | `MlKitTextService.toLines(RecognizedText)` reconstruye las líneas de la tabla con sus bounding boxes → `OcrNutritionParser.parseLines(lines)` (camino principal); el regex plano `parse(rawText)` queda como respaldo si no hay líneas. `ocr_nutrition_parser_test.dart` ampliado (15→+21 tests) |
+| OCR-4 | Auto-scan en vivo | El modo OCR ahora usa cámara en vivo REAL (`CameraController` + `CameraPreview`): bucle `_runOcrAutoScan` toma un fotograma y lo analiza cada ~900 ms (idle). Detección completa y coherente (`isSavable` y `kcal > 0`) → navega al preview SOLO. El botón Capturar queda como respaldo manual |
+| OCR-5 | Logs `[scanner]` | Trazabilidad en logcat (OCR raw en fragmentos de 700 chars, parseo, preprocesado) para diagnóstico sin debugger |
+
+**Opción B — mejoras UX pendientes cerradas:**
+
+| # | Aspecto | Estado | Notas |
+|---|---------|--------|-------|
+| B1 | Tema claro completado | ✅ | Las 7 pantallas de THE-3 ya resolvían (`add_entry_sheet`, `foods`, `food_detail`, `dish_form`, `dish_macro_card`, `dish_detail`, `food_preview`) en el parche previo. **Hueco restante cerrado hoy**: `dishes_screen.dart` (lista de Platillos) usaba `AppColors.neonPurple`/`calories`/`_MicroCircle` directos → ahora con `AppMacroColors.resolve` (encabezado, botón +, tiles y círculos) |
+| B2 | Modo Barcode confuso | ✅ | Mejora M2 de §8.13: el botón central "Escanear" en modo Barcode ya NO es no-op — `_onBarcodeHelpTap()` muestra SnackBar: "Apunta al código de barras… Para leer una tabla nutricional usa el modo OCR" |
+| B3 | `targetWeightKg` | ✅ (verificado, ya estaba en working tree) | Gap de §8.8 cerrado: modelo `UserProfile.targetWeightKg`, `ProfileRepository.update(targetWeightKg:)`, `TargetsEditState.setTargetWeight`, campo "Peso objetivo" en Objetivos persistiendo `target_weight_kg`. Con tests (modelo, repo, widget prellenado + guardado) |
+| B4 | Alimentos FatSecret | ✅ (verificado, ya estaba en working tree) | `fatsecret_client` ya devuelve `FoodSource.fatsecret` (antes `user`): los resultados de búsqueda (id `fatsecret_*`) no son editables/eliminables en el detalle. Los ítems fatsecret persistidos ANTES con `source=user` siguen editables (transitorio, sin marcador fiable para migrarlos) — pendiente anotado no bloqueante |
 
 ### 8.4 Notas de instalación relevantes (contexto de sesión)
 

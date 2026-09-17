@@ -15,16 +15,19 @@ import 'widgets/shared_macro_widgets.dart';
 /// arranca con valores por defecto y se puebla cuando cargan los datos; al
 /// salir de la pantalla se descarta (evita stale de sesiones anteriores).
 final targetsEditProvider =
-    StateNotifierProvider.autoDispose<TargetsEditNotifier, TargetsEditState>(
-        (ref) {
-  return TargetsEditNotifier(const TargetsEditState(
-    weightKg: 70.0,
-    heightCm: 170.0,
-    activityLevel: ActivityLevel.moderate,
-    goal: Goal.maintain,
-    macroSplit: MacroSplit.defaultSplit(),
-  ));
-});
+    StateNotifierProvider.autoDispose<TargetsEditNotifier, TargetsEditState>((
+      ref,
+    ) {
+      return TargetsEditNotifier(
+        const TargetsEditState(
+          weightKg: 70.0,
+          heightCm: 170.0,
+          activityLevel: ActivityLevel.moderate,
+          goal: Goal.maintain,
+          macroSplit: MacroSplit.defaultSplit(),
+        ),
+      );
+    });
 
 class TargetsEditScreen extends ConsumerWidget {
   const TargetsEditScreen({super.key});
@@ -45,12 +48,15 @@ class TargetsEditScreen extends ConsumerWidget {
       if (data == null) return;
       if (ref.read(targetsEditProvider).dirty) return;
       final profile = data.profile;
-      ref.read(targetsEditProvider.notifier).load(
+      ref
+          .read(targetsEditProvider.notifier)
+          .load(
             weightKg: data.weightKg ?? 70.0,
             heightCm: profile.heightCm,
             activityLevel: profile.activityLevel,
             goal: profile.goal,
             macroSplit: profile.macroSplit,
+            targetWeightKg: profile.targetWeightKg,
           );
     });
 
@@ -131,6 +137,16 @@ class _TargetsForm extends ConsumerWidget {
             max: 300,
             decimals: 1,
             onChanged: notifier.setWeight,
+          ),
+          const SizedBox(height: 24),
+          NumberField(
+            label: 'Peso objetivo',
+            unit: 'kg',
+            value: state.targetWeightKg,
+            min: 20,
+            max: 300,
+            decimals: 1,
+            onChanged: notifier.setTargetWeight,
           ),
           const SizedBox(height: 24),
           NumberField(
@@ -280,8 +296,8 @@ class _SaveTargetsButtonState extends ConsumerState<_SaveTargetsButton> {
     try {
       // Solo registra un weight_log si el usuario editó el campo Y el valor
       // final difiere del cargado (nunca un peso ficticio sin editar).
-      final weightChanged = state.weightEdited &&
-          state.weightKg != widget.originalWeightKg;
+      final weightChanged =
+          state.weightEdited && state.weightKg != widget.originalWeightKg;
 
       // 1. Persistir nuevo peso si cambió (o no había registro).
       if (weightChanged) {
@@ -302,10 +318,13 @@ class _SaveTargetsButtonState extends ConsumerState<_SaveTargetsButton> {
       );
 
       // 3. Actualizar perfil.
-      await ref.read(profileRepositoryProvider).update(
+      await ref
+          .read(profileRepositoryProvider)
+          .update(
             heightCm: state.heightCm,
             activityLevel: state.activityLevel,
             goal: state.goal,
+            targetWeightKg: state.targetWeightKg,
             macroSplit: state.macroSplit,
           );
 
@@ -322,15 +341,14 @@ class _SaveTargetsButtonState extends ConsumerState<_SaveTargetsButton> {
 
       // 6. Feedback y cierre.
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Objetivos actualizados')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Objetivos actualizados')));
       context.pop();
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se pudo guardar')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('No se pudo guardar')));
     } finally {
       if (mounted) setState(() => _saving = false);
     }

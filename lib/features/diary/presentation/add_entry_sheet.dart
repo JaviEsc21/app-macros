@@ -137,9 +137,16 @@ class _AddEntrySheetState extends ConsumerState<AddEntrySheet>
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
           final grams = double.tryParse(gramsController.text) ?? 100;
-          final preview = DishCalculator.macrosForFood(food: food, grams: grams);
+          final preview = DishCalculator.macrosForFood(
+            food: food,
+            grams: grams,
+          );
           return AlertDialog(
-            title: Text(food.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            title: Text(
+              food.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -158,7 +165,9 @@ class _AddEntrySheetState extends ConsumerState<AddEntrySheet>
                     suffixText: 'g',
                   ),
                   inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,1}')),
+                    FilteringTextInputFormatter.allow(
+                      RegExp(r'^\d*\.?\d{0,1}'),
+                    ),
                   ],
                   onChanged: (_) => setDialogState(() {}),
                 ),
@@ -208,9 +217,8 @@ class _AddEntrySheetState extends ConsumerState<AddEntrySheet>
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo añadir: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('No se pudo añadir: $e')));
       setState(() => _isAdding = false);
       return;
     }
@@ -233,7 +241,11 @@ class _AddEntrySheetState extends ConsumerState<AddEntrySheet>
         builder: (ctx, setDialogState) {
           final factor = double.tryParse(servingsController.text) ?? 1;
           return AlertDialog(
-            title: Text(dish.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            title: Text(
+              dish.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -247,17 +259,19 @@ class _AddEntrySheetState extends ConsumerState<AddEntrySheet>
                   controller: servingsController,
                   keyboardType: TextInputType.number,
                   autofocus: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Raciones',
-                  ),
+                  decoration: const InputDecoration(labelText: 'Raciones'),
                   inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,1}')),
+                    FilteringTextInputFormatter.allow(
+                      RegExp(r'^\d*\.?\d{0,1}'),
+                    ),
                   ],
                   onChanged: (_) => setDialogState(() {}),
                 ),
                 const SizedBox(height: 12),
                 _MacroPreviewRow(
-                  calories: DishCalculator.round2(dish.totalCaloriesKcal * factor),
+                  calories: DishCalculator.round2(
+                    dish.totalCaloriesKcal * factor,
+                  ),
                   protein: DishCalculator.round2(dish.totalProteinG * factor),
                   carbs: DishCalculator.round2(dish.totalCarbsG * factor),
                   fat: DishCalculator.round2(dish.totalFatG * factor),
@@ -271,7 +285,8 @@ class _AddEntrySheetState extends ConsumerState<AddEntrySheet>
               ),
               FilledButton(
                 onPressed: () {
-                  final servings = double.tryParse(servingsController.text) ?? 1;
+                  final servings =
+                      double.tryParse(servingsController.text) ?? 1;
                   if (servings > 0) Navigator.pop(ctx, true);
                 },
                 child: const Text('Agregar'),
@@ -301,9 +316,8 @@ class _AddEntrySheetState extends ConsumerState<AddEntrySheet>
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo añadir: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('No se pudo añadir: $e')));
       setState(() => _isAdding = false);
       return;
     }
@@ -335,7 +349,9 @@ class _AddEntrySheetState extends ConsumerState<AddEntrySheet>
                       ),
                     ),
                     IconButton(
-                      onPressed: _isAdding ? null : () => Navigator.pop(context),
+                      onPressed: _isAdding
+                          ? null
+                          : () => Navigator.pop(context),
                       icon: const Icon(Icons.close_rounded),
                     ),
                   ],
@@ -355,10 +371,7 @@ class _AddEntrySheetState extends ConsumerState<AddEntrySheet>
           Expanded(
             child: TabBarView(
               controller: _tabController,
-              children: [
-                _buildFoodsTab(theme),
-                _buildDishesTab(theme),
-              ],
+              children: [_buildFoodsTab(theme), _buildDishesTab(theme)],
             ),
           ),
         ],
@@ -385,51 +398,49 @@ class _AddEntrySheetState extends ConsumerState<AddEntrySheet>
           child: _isSearching && _searchResults.isEmpty
               ? const Center(child: CircularProgressIndicator())
               : _searchResults.isEmpty
-                  ? Center(
-                      child: Text(
-                        'No se encontraron alimentos',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+              ? Center(
+                  child: Text(
+                    'No se encontraron alimentos',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  itemCount: _searchResults.length,
+                  itemBuilder: (context, index) {
+                    final food = _searchResults[index];
+                    final cat = categoryFromDb(food.category);
+                    return ListTile(
+                      leading: Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: cat.color.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Icon(cat.icon, color: cat.color, size: 20),
+                      ),
+                      title: Text(food.name, overflow: TextOverflow.ellipsis),
+                      subtitle: Text(
+                        '${food.caloriesKcal.round()} kcal / '
+                        '${food.servingSizeG.toStringAsFixed(0)}g  |  '
+                        'P:${food.proteinG.round()} C:${food.carbsG.round()} '
+                        'G:${food.fatG.round()}',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      trailing: Icon(
+                        Icons.add_circle_outline_rounded,
+                        color: AppMacroColors.resolve(
+                          context,
+                          AppColors.neonCyan,
                         ),
                       ),
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      itemCount: _searchResults.length,
-                      itemBuilder: (context, index) {
-                        final food = _searchResults[index];
-                        final cat = categoryFromDb(food.category);
-                        return ListTile(
-                          leading: Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: cat.color.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Icon(cat.icon, color: cat.color, size: 20),
-                          ),
-                          title: Text(
-                            food.name,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: Text(
-                            '${food.caloriesKcal.round()} kcal / '
-                            '${food.servingSizeG.toStringAsFixed(0)}g  |  '
-                            'P:${food.proteinG.round()} C:${food.carbsG.round()} '
-                            'G:${food.fatG.round()}',
-                            style: theme.textTheme.bodySmall,
-                          ),
-                          trailing: Icon(
-                            Icons.add_circle_outline_rounded,
-                            color: AppColors.neonCyan,
-                          ),
-                          onTap: _isAdding
-                              ? null
-                              : () => _onFoodSelected(food),
-                        );
-                      },
-                    ),
+                      onTap: _isAdding ? null : () => _onFoodSelected(food),
+                    );
+                  },
+                ),
         ),
       ],
     );
@@ -449,7 +460,9 @@ class _AddEntrySheetState extends ConsumerState<AddEntrySheet>
               Icon(
                 Icons.dining_outlined,
                 size: 56,
-                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+                color: theme.colorScheme.onSurfaceVariant.withValues(
+                  alpha: 0.4,
+                ),
               ),
               const SizedBox(height: 12),
               Text(
@@ -480,11 +493,17 @@ class _AddEntrySheetState extends ConsumerState<AddEntrySheet>
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: AppColors.neonPurple.withValues(alpha: 0.15),
+              color: AppMacroColors.resolve(
+                context,
+                AppColors.neonPurple,
+              ).withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: const Icon(Icons.dining_rounded,
-                color: AppColors.neonPurple, size: 20),
+            child: Icon(
+              Icons.dining_rounded,
+              color: AppMacroColors.resolve(context, AppColors.neonPurple),
+              size: 20,
+            ),
           ),
           title: Text(dish.name, overflow: TextOverflow.ellipsis),
           subtitle: Text(
@@ -495,7 +514,7 @@ class _AddEntrySheetState extends ConsumerState<AddEntrySheet>
           ),
           trailing: Icon(
             Icons.add_circle_outline_rounded,
-            color: AppColors.neonPurple,
+            color: AppMacroColors.resolve(context, AppColors.neonPurple),
           ),
           onTap: _isAdding ? null : () => _onDishSelected(dish),
         );
@@ -541,16 +560,26 @@ class _MicroMacro extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final resolvedColor = AppMacroColors.resolve(context, color);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label,
-            style: TextStyle(
-                fontSize: 9, fontWeight: FontWeight.w800, color: color)),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 9,
+            fontWeight: FontWeight.w800,
+            color: resolvedColor,
+          ),
+        ),
         const SizedBox(height: 2),
         Text(
           value.toStringAsFixed(value == value.roundToDouble() ? 0 : 1),
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: color),
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: resolvedColor,
+          ),
         ),
       ],
     );

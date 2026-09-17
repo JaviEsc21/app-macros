@@ -7,7 +7,11 @@
     <application
         android:label="app_macros"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:usesCleartextTraffic="true">
+        <!-- usesCleartextTraffic: Supabase LOCAL corre en HTTP sin TLS (dev).
+             Vía A: Wi-Fi (http://IP-LAN:54321) · Vía B: adb reverse (http://127.0.0.1:54321).
+             TODO: cuando la app apunte a Supabase Cloud (HTTPS), quitar este atributo. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"

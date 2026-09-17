@@ -16,6 +16,7 @@ class FakeProfileRepository implements ProfileRepository {
   double? lastHeightCm;
   ActivityLevel? lastActivityLevel;
   Goal? lastGoal;
+  double? lastTargetWeightKg;
   MacroSplit? lastMacroSplit;
 
   /// Si true, todas las lecturas y escrituras fallan.
@@ -45,6 +46,7 @@ class FakeProfileRepository implements ProfileRepository {
     double? heightCm,
     ActivityLevel? activityLevel,
     Goal? goal,
+    double? targetWeightKg,
     MacroSplit? macroSplit,
   }) async {
     if (failAll || failUpdate) throw StateError('Error de red');
@@ -55,6 +57,7 @@ class FakeProfileRepository implements ProfileRepository {
     lastHeightCm = heightCm;
     lastActivityLevel = activityLevel;
     lastGoal = goal;
+    lastTargetWeightKg = targetWeightKg;
     lastMacroSplit = macroSplit;
   }
 }

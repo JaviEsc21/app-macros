@@ -42,6 +42,7 @@ class TargetsEditState {
     required this.activityLevel,
     required this.goal,
     required this.macroSplit,
+    this.targetWeightKg,
     this.weightEdited = false,
     this.dirty = false,
   });
@@ -51,6 +52,7 @@ class TargetsEditState {
   final ActivityLevel activityLevel;
   final Goal goal;
   final MacroSplit macroSplit;
+  final double? targetWeightKg;
 
   /// `true` si el usuario editó manualmente el campo de peso. Evita persistir
   /// un `weight_log` ficticio (70.0) cuando no hay registro previo.
@@ -58,10 +60,7 @@ class TargetsEditState {
   final bool dirty;
 
   bool get canSave =>
-      weightKg >= 20 &&
-      weightKg <= 300 &&
-      heightCm >= 50 &&
-      heightCm <= 250;
+      weightKg >= 20 && weightKg <= 300 && heightCm >= 50 && heightCm <= 250;
 
   TargetsEditState copyWith({
     double? weightKg,
@@ -69,6 +68,7 @@ class TargetsEditState {
     ActivityLevel? activityLevel,
     Goal? goal,
     MacroSplit? macroSplit,
+    double? targetWeightKg,
     bool? weightEdited,
     bool? dirty,
   }) {
@@ -78,6 +78,7 @@ class TargetsEditState {
       activityLevel: activityLevel ?? this.activityLevel,
       goal: goal ?? this.goal,
       macroSplit: macroSplit ?? this.macroSplit,
+      targetWeightKg: targetWeightKg ?? this.targetWeightKg,
       weightEdited: weightEdited ?? this.weightEdited,
       dirty: dirty ?? this.dirty,
     );
@@ -125,6 +126,7 @@ class TargetsEditNotifier extends StateNotifier<TargetsEditState> {
     required ActivityLevel activityLevel,
     required Goal goal,
     required MacroSplit macroSplit,
+    double? targetWeightKg,
   }) {
     state = TargetsEditState(
       weightKg: weightKg,
@@ -132,11 +134,16 @@ class TargetsEditNotifier extends StateNotifier<TargetsEditState> {
       activityLevel: activityLevel,
       goal: goal,
       macroSplit: macroSplit,
+      targetWeightKg: targetWeightKg,
     );
   }
 
   void setWeight(double value) {
     state = state.copyWith(weightKg: value, weightEdited: true, dirty: true);
+  }
+
+  void setTargetWeight(double value) {
+    state = state.copyWith(targetWeightKg: value, dirty: true);
   }
 
   void setHeight(double value) {

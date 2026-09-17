@@ -46,7 +46,7 @@ class DishMacroCard extends StatelessWidget {
               Text(
                 '${totals.calories.round()} kcal',
                 style: TextStyle(
-                  color: AppColors.calories,
+                  color: AppMacroColors.resolve(context, AppColors.calories),
                   fontWeight: FontWeight.bold,
                   fontSize: 15,
                 ),
@@ -57,7 +57,12 @@ class DishMacroCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _DishMacroStat('Proteína', totals.protein, 'g', AppColors.protein),
+              _DishMacroStat(
+                'Proteína',
+                totals.protein,
+                'g',
+                AppColors.protein,
+              ),
               _DishMacroStat('Carbos', totals.carbs, 'g', AppColors.carbs),
               _DishMacroStat('Grasa', totals.fat, 'g', AppColors.fat),
               _DishMacroStat('Fibra', totals.fiber, 'g', AppColors.fiber),
@@ -79,6 +84,7 @@ class _DishMacroStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final resolvedColor = AppMacroColors.resolve(context, color);
     return Column(
       children: [
         Container(
@@ -86,31 +92,40 @@ class _DishMacroStat extends StatelessWidget {
           height: 44,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: color.withValues(alpha: 0.1),
-            border: Border.all(color: color.withValues(alpha: 0.3)),
+            color: resolvedColor.withValues(alpha: 0.1),
+            border: Border.all(color: resolvedColor.withValues(alpha: 0.3)),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(value.toStringAsFixed(2),
-                  style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: color,
-                      height: 1)),
-              Text(unit,
-                  style: TextStyle(
-                      fontSize: 8,
-                      color: color.withValues(alpha: 0.7),
-                      height: 1.1)),
+              Text(
+                value.toStringAsFixed(2),
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: resolvedColor,
+                  height: 1,
+                ),
+              ),
+              Text(
+                unit,
+                style: TextStyle(
+                  fontSize: 8,
+                  color: resolvedColor.withValues(alpha: 0.7),
+                  height: 1.1,
+                ),
+              ),
             ],
           ),
         ),
         const SizedBox(height: 3),
-        Text(label,
-            style: TextStyle(
-                fontSize: 9,
-                color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 9,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
       ],
     );
   }
