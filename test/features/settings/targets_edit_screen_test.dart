@@ -26,7 +26,7 @@ void main() {
     birthDate: DateTime(1990, 5, 20),
     heightCm: 165.0,
     activityLevel: ActivityLevel.moderate,
-    goal: Goal.maintain,
+    goal: Goal.recomp,
     macroSplit: const MacroSplit.defaultSplit(),
   );
 
@@ -77,7 +77,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Sin registro de peso'), findsOneWidget);
-    expect(find.textContaining('70.0'), findsOneWidget);
+    expect(find.text('70.0'), findsOneWidget);
   });
 
   testWidgets('guardar recalcula, persiste y muestra SnackBar', (tester) async {
@@ -109,7 +109,7 @@ void main() {
     expect(profileRepo.updateCount, 1);
     expect(profileRepo.lastHeightCm, 165.0);
     expect(profileRepo.lastActivityLevel, ActivityLevel.moderate);
-    expect(profileRepo.lastGoal, Goal.maintain);
+    expect(profileRepo.lastGoal, Goal.recomp);
 
     // Con registro previo y sin editar el peso: no se registra otro weight_log.
     expect(weightRepo.addManualCount, 0);
@@ -186,12 +186,42 @@ void main() {
       await tester.tap(find.text('Guardar'));
       await tester.pumpAndSettle();
 
-      // El upsert incluye el nuevo target_weight_kg.
+      // El update incluye el nuevo target_weight_kg.
       expect(profileRepo.updateCount, 1);
       expect(profileRepo.lastTargetWeightKg, 62.5);
       expect(find.text('Objetivos actualizados'), findsOneWidget);
     },
   );
+
+  testWidgets('cambiar el objetivo y guardar persiste el nuevo valor', (
+    tester,
+  ) async {
+    _setTallViewport(tester);
+    profileRepo.profile = profile();
+    weightRepo.entries = [
+      WeightEntry(
+        id: 'w-1',
+        weightKg: 70.5,
+        source: 'manual',
+        loggedAt: DateTime(2026, 8, 1),
+      ),
+    ];
+
+    await tester.pumpWidget(buildScreen());
+    await tester.pumpAndSettle();
+
+    // Regresión: cambiar el objetivo debe permitir guardar y persistir
+    // `Goal.cut` (antes todo guardado parcial fallaba por el upsert).
+    await tester.tap(find.text('Definición'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+
+    expect(profileRepo.updateCount, 1);
+    expect(profileRepo.lastGoal, Goal.cut);
+    expect(find.text('Objetivos actualizados'), findsOneWidget);
+  });
 
   testWidgets('no desborda a 360dp de ancho', (tester) async {
     // Viewport angosto realista: un overflow horizontal aquí lanza excepción
@@ -260,6 +290,91 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('No se pudo guardar'), findsOneWidget);
+  });
+
+  WeightEntry weight70() => WeightEntry(
+        id: 'w-70',
+        weightKg: 70.0,
+        source: 'manual',
+        loggedAt: DateTime(2026, 8, 1),
+      );
+
+  testWidgets('sin % de grasa: Mifflin y g/kg sobre peso total', (
+    tester,
+  ) async {
+    _setTallViewport(tester);
+    profileRepo.profile = profile();
+    weightRepo.entries = [weight70()];
+
+    await tester.pumpWidget(buildScreen());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Metabolismo basal (Mifflin-St Jeor)'), findsOneWidget);
+    expect(find.text('g/kg sobre peso total'), findsOneWidget);
+  });
+
+  testWidgets('con % de grasa: Katch-McArdle, masa magra y se persiste', (
+    tester,
+  ) async {
+    _setTallViewport(tester);
+    profileRepo.profile = profile().copyWith(bodyFatPct: 30);
+    weightRepo.entries = [weight70()];
+
+    await tester.pumpWidget(buildScreen());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Metabolismo basal (Katch-McArdle)'), findsOneWidget);
+    expect(find.text('g/kg sobre masa magra (49.0 kg)'), findsOneWidget);
+
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+
+    expect(profileRepo.lastBodyFatPct, 30);
+    expect(profileRepo.lastClearBodyFatPct, isFalse);
+    // BMR = 370 + 21.6 × 49 = 1428.4; proteína 2.0 × 49 = 98 g
+    final t = mealRepo.lastUpdatedTargets!;
+    expect(t.bmrKcal, 1428);
+    expect(t.targetProteinG, closeTo(98.0, 0.1));
+    expect(t.targetFatG, closeTo(49.0, 0.1));
+  });
+
+  testWidgets('elegir déficit −5 % lo persiste y recalcula la meta', (
+    tester,
+  ) async {
+    _setTallViewport(tester);
+    profileRepo.profile = profile();
+    weightRepo.entries = [weight70()];
+
+    await tester.pumpWidget(buildScreen());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('−5 %'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+
+    expect(profileRepo.lastCalorieAdjustmentPct, -5);
+    final t = mealRepo.lastUpdatedTargets!;
+    expect(t.targetCaloriesKcal, closeTo(t.tdeeKcal * 0.95, 1));
+  });
+
+  testWidgets('cambiar de objetivo vuelve al déficit por defecto', (
+    tester,
+  ) async {
+    _setTallViewport(tester);
+    profileRepo.profile = profile().copyWith(calorieAdjustmentPct: -5);
+    weightRepo.entries = [weight70()];
+
+    await tester.pumpWidget(buildScreen());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Definición'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+
+    expect(profileRepo.lastGoal, Goal.cut);
+    expect(profileRepo.lastCalorieAdjustmentPct, -15);
   });
 }
 

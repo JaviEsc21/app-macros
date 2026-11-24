@@ -21,6 +21,15 @@ class FakeWeightRepository implements WeightRepository {
   /// Conteo de borrados.
   int deleteCount = 0;
 
+  /// Conteo y último valor de los pesajes importados desde Garmin.
+  int upsertGarminCount = 0;
+  double? lastGarminWeightKg;
+  DateTime? lastGarminLoggedAt;
+  String? lastGarminSummaryId;
+
+  /// Si true, la importación de Garmin falla con [WeightRepoException].
+  bool failUpsertGarmin = false;
+
   /// Si true, TODAS las lecturas fallan con [WeightRepoException].
   bool failAll = false;
 
@@ -61,6 +70,21 @@ class FakeWeightRepository implements WeightRepository {
     addManualCount++;
     lastAddedWeightKg = weightKg;
     lastAddedWhen = when;
+  }
+
+  @override
+  Future<void> upsertGarminWeight({
+    required double weightKg,
+    required DateTime loggedAt,
+    required String summaryId,
+  }) async {
+    if (failUpsertGarmin) {
+      throw const WeightRepoException('No se pudo guardar un peso de Garmin');
+    }
+    upsertGarminCount++;
+    lastGarminWeightKg = weightKg;
+    lastGarminLoggedAt = loggedAt;
+    lastGarminSummaryId = summaryId;
   }
 
   @override

@@ -8,10 +8,7 @@ import '../../../core/models/weight_entry.dart';
 /// (red, PostgREST 5xx…) y tiene sentido reintentar. Los errores de la lógica
 /// del SDK (RLS, constraints) se consideran no reintentables.
 class WeightRepoException implements Exception {
-  const WeightRepoException(
-    this.message, {
-    this.retryable = true,
-  });
+  const WeightRepoException(this.message, {this.retryable = true});
 
   final String message;
   final bool retryable;
@@ -26,9 +23,8 @@ class WeightRepoException implements Exception {
 /// inserts/deletes DEBEN incluir `user_id` explícitamente
 /// (`auth.currentUser?.id`): el SDK de Supabase no lo inyecta.
 ///
-/// El refresh de tokens Garmin NO pertenece a este repositorio: vive en las
-/// Edge Functions del Frente 2 (webhook + OAuth). Aquí solo se lee el peso que
-/// ya quedó persistido (tanto manual como el sincronizado por el webhook).
+/// La autenticación y descarga de Garmin viven en `GarminPersonalApiService`;
+/// aquí se persisten los pesajes ya normalizados, manuales o importados.
 class WeightRepository {
   WeightRepository({required SupabaseClient supabase}) : _supabase = supabase;
 
@@ -125,6 +121,32 @@ class WeightRepository {
       throw const WeightRepoException('No se pudo guardar el peso');
     } catch (_) {
       throw const WeightRepoException('No se pudo guardar el peso');
+    }
+  }
+
+  /// Inserta o actualiza un pesaje importado por la API Personal de Garmin.
+  /// `garmin_summary_id` hace que las sincronizaciones repetidas sean seguras.
+  Future<void> upsertGarminWeight({
+    required double weightKg,
+    required DateTime loggedAt,
+    required String summaryId,
+  }) async {
+    final userId = _supabase.auth.currentUser?.id;
+    if (userId == null) throw StateError('No autenticado');
+
+    try {
+      await _supabase.from('weight_logs').upsert({
+        'user_id': userId,
+        'weight_kg': weightKg,
+        'source': 'garmin',
+        'garmin_summary_id': summaryId,
+        'garmin_timestamp': loggedAt.toUtc().toIso8601String(),
+        'logged_at': loggedAt.toUtc().toIso8601String(),
+      }, onConflict: 'user_id,garmin_summary_id');
+    } on PostgrestException {
+      throw const WeightRepoException('No se pudo guardar un peso de Garmin');
+    } catch (_) {
+      throw const WeightRepoException('No se pudo guardar un peso de Garmin');
     }
   }
 

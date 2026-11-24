@@ -14,6 +14,8 @@ class NumberField extends StatefulWidget {
     required this.max,
     this.decimals = 0,
     required this.onChanged,
+    this.onCleared,
+    this.hint,
   });
 
   final String label;
@@ -23,6 +25,12 @@ class NumberField extends StatefulWidget {
   final double max;
   final int decimals;
   final ValueChanged<double> onChanged;
+
+  /// Si se indica, el campo es opcional: vaciarlo llama a este callback.
+  final VoidCallback? onCleared;
+
+  /// Texto de ayuda opcional bajo el rango.
+  final String? hint;
 
   @override
   State<NumberField> createState() => _NumberFieldState();
@@ -82,6 +90,10 @@ class _NumberFieldState extends State<NumberField> {
             suffixText: widget.unit,
           ),
           onChanged: (value) {
+            if (value.trim().isEmpty) {
+              widget.onCleared?.call();
+              return;
+            }
             final parsed = double.tryParse(value.replaceAll(',', '.'));
             if (parsed != null &&
                 parsed >= widget.min &&
@@ -97,6 +109,15 @@ class _NumberFieldState extends State<NumberField> {
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
         ),
+        if (widget.hint != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            widget.hint!,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+          ),
+        ],
       ],
     );
   }

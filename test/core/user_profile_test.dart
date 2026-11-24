@@ -28,7 +28,7 @@ void main() {
         expect(profile.birthDate, DateTime(1990, 5, 20));
         expect(profile.heightCm, 165.0);
         expect(profile.activityLevel, ActivityLevel.very);
-        expect(profile.goal, Goal.lose);
+        expect(profile.goal, Goal.cut);
         expect(profile.targetWeightKg, 58.5);
         expect(profile.macroSplit.proteinGPerKg, 2.2);
         expect(profile.macroSplit.fatGPerKg, 0.8);
@@ -50,7 +50,7 @@ void main() {
       expect(profile.sex, Sex.male);
       expect(profile.heightCm, 180.0);
       expect(profile.activityLevel, ActivityLevel.moderate);
-      expect(profile.goal, Goal.maintain);
+      expect(profile.goal, Goal.recomp);
       expect(profile.targetWeightKg, isNull);
       // Sin macro_split → defaults.
       expect(profile.macroSplit.proteinGPerKg, 2.0);
@@ -66,7 +66,7 @@ void main() {
       });
       expect(profile.sex, Sex.male);
       expect(profile.activityLevel, ActivityLevel.moderate);
-      expect(profile.goal, Goal.maintain);
+      expect(profile.goal, Goal.recomp);
     });
 
     test('birth_date inválida o ausente cae a la fecha de hoy', () {
@@ -119,7 +119,7 @@ void main() {
         birthDate: DateTime(1990, 5, 20),
         heightCm: 165.0,
         activityLevel: ActivityLevel.moderate,
-        goal: Goal.maintain,
+        goal: Goal.recomp,
       );
       expect(profile.age, profile.birthDate.ageYears);
     });

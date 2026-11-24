@@ -24,8 +24,8 @@ import '../features/scanner/domain/scanner_mode.dart';
 import '../features/dishes/presentation/dishes_screen.dart';
 import '../features/dishes/presentation/dish_form_screen.dart';
 import '../features/dishes/presentation/dish_detail_screen.dart';
-import '../features/weight/presentation/weight_screen.dart';
-import '../features/garmin/presentation/garmin_connect_screen.dart';
+
+
 
 /// Estado de autenticación — ahora basado en Supabase real.
 enum AuthStatus { unauthenticated, authenticated, onboarding }
@@ -199,13 +199,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
 
-      // ─── Peso (fuera del shell, full-screen) ───
-      GoRoute(
-        path: '/weight',
-        name: 'weight',
-        builder: (context, state) => const WeightScreen(),
-      ),
-
       // ─── Ajustes: Mi perfil y Objetivos (fuera del shell) ───
       GoRoute(
         path: '/settings/profile',
@@ -218,12 +211,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const TargetsEditScreen(),
       ),
 
-      // ─── Garmin (fuera del shell, full-screen) ───
-      GoRoute(
-        path: '/garmin',
-        name: 'garmin',
-        builder: (context, state) => const GarminConnectScreen(),
-      ),
+      // ─── Garmin (oculto) ───
 
       // ─── Home Shell (con bottom nav) ───
       ShellRoute(

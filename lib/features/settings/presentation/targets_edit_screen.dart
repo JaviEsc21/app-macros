@@ -23,7 +23,7 @@ final targetsEditProvider =
           weightKg: 70.0,
           heightCm: 170.0,
           activityLevel: ActivityLevel.moderate,
-          goal: Goal.maintain,
+          goal: Goal.recomp,
           macroSplit: MacroSplit.defaultSplit(),
         ),
       );
@@ -57,6 +57,8 @@ class TargetsEditScreen extends ConsumerWidget {
             goal: profile.goal,
             macroSplit: profile.macroSplit,
             targetWeightKg: profile.targetWeightKg,
+            bodyFatPct: profile.bodyFatPct,
+            calorieAdjustmentPct: profile.calorieAdjustmentPct,
           );
     });
 
@@ -99,6 +101,16 @@ class _TargetsForm extends ConsumerWidget {
     final theme = Theme.of(context);
 
     // Recalcular en vivo (patrón del paso 3 del onboarding).
+    final breakdown = MifflinStJeor.calculateBreakdown(
+      sex: profile.sex,
+      weightKg: state.weightKg,
+      heightCm: state.heightCm,
+      age: profile.age,
+      activityLevel: state.activityLevel,
+      goal: state.goal,
+      bodyFatPct: state.bodyFatPct,
+      adjustmentPct: state.effectiveAdjustmentPct,
+    );
     final targets = MifflinStJeor.calculateAll(
       sex: profile.sex,
       weightKg: state.weightKg,
@@ -107,11 +119,13 @@ class _TargetsForm extends ConsumerWidget {
       activityLevel: state.activityLevel,
       goal: state.goal,
       split: state.macroSplit,
+      bodyFatPct: state.bodyFatPct,
+      adjustmentPct: state.effectiveAdjustmentPct,
     );
 
-    final weight = state.weightKg;
-    final proteinG = weight * state.macroSplit.proteinGPerKg;
-    final fatG = weight * state.macroSplit.fatGPerKg;
+    final proteinG = targets.targetProteinG;
+    final fatG = targets.targetFatG;
+    final leanMass = breakdown.leanMassKg;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
@@ -158,6 +172,19 @@ class _TargetsForm extends ConsumerWidget {
             decimals: 1,
             onChanged: notifier.setHeight,
           ),
+          const SizedBox(height: 24),
+          NumberField(
+            label: 'Grasa corporal (opcional)',
+            unit: '%',
+            value: state.bodyFatPct,
+            min: 3,
+            max: 70,
+            decimals: 1,
+            onChanged: notifier.setBodyFatPct,
+            onCleared: () => notifier.setBodyFatPct(null),
+            hint: 'Con tu % de grasa se usa Katch-McArdle y los g/kg se '
+                'calculan sobre tu masa magra.',
+          ),
           const SizedBox(height: 32),
           ActivityGoalSelector(
             activityLevel: state.activityLevel,
@@ -165,6 +192,14 @@ class _TargetsForm extends ConsumerWidget {
             onActivityLevelChanged: notifier.setActivityLevel,
             onGoalChanged: notifier.setGoal,
           ),
+          const SizedBox(height: 24),
+          _AdjustmentSelector(
+            goal: state.goal,
+            selectedPct: state.effectiveAdjustmentPct,
+            onChanged: notifier.setCalorieAdjustmentPct,
+          ),
+          const SizedBox(height: 16),
+          _EnergyBreakdownCard(breakdown: breakdown),
           const SizedBox(height: 32),
 
           // ─── Macros por kilo ───
@@ -175,6 +210,15 @@ class _TargetsForm extends ConsumerWidget {
             targetKcal: targets.targetCaloriesKcal,
           ),
           const SizedBox(height: 24),
+          Text(
+            leanMass != null
+                ? 'g/kg sobre masa magra (${leanMass.toStringAsFixed(1)} kg)'
+                : 'g/kg sobre peso total',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 12),
           GKgSlider(
             label: 'Proteína',
             value: state.macroSplit.proteinGPerKg,
@@ -306,7 +350,7 @@ class _SaveTargetsButtonState extends ConsumerState<_SaveTargetsButton> {
             .addManual(state.weightKg, DateTime.now());
       }
 
-      // 2. Recalcular con Mifflin-St Jeor.
+      // 2. Recalcular (Katch-McArdle si hay % de grasa, si no Mifflin).
       final targets = MifflinStJeor.calculateAll(
         sex: widget.profile.sex,
         weightKg: state.weightKg,
@@ -315,6 +359,8 @@ class _SaveTargetsButtonState extends ConsumerState<_SaveTargetsButton> {
         activityLevel: state.activityLevel,
         goal: state.goal,
         split: state.macroSplit,
+        bodyFatPct: state.bodyFatPct,
+        adjustmentPct: state.effectiveAdjustmentPct,
       );
 
       // 3. Actualizar perfil.
@@ -325,6 +371,9 @@ class _SaveTargetsButtonState extends ConsumerState<_SaveTargetsButton> {
             activityLevel: state.activityLevel,
             goal: state.goal,
             targetWeightKg: state.targetWeightKg,
+            bodyFatPct: state.bodyFatPct,
+            clearBodyFatPct: state.bodyFatPct == null,
+            calorieAdjustmentPct: state.effectiveAdjustmentPct,
             macroSplit: state.macroSplit,
           );
 
@@ -352,5 +401,119 @@ class _SaveTargetsButtonState extends ConsumerState<_SaveTargetsButton> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+}
+
+String _formatPct(int pct) =>
+    pct == 0 ? '0 %' : '${pct > 0 ? '+' : '−'}${pct.abs()} %';
+
+/// Chips del ajuste calórico (% del mantenimiento) para el objetivo actual.
+class _AdjustmentSelector extends StatelessWidget {
+  const _AdjustmentSelector({
+    required this.goal,
+    required this.selectedPct,
+    required this.onChanged,
+  });
+
+  final Goal goal;
+  final int selectedPct;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final options = {...goal.adjustmentOptions, selectedPct}.toList()
+      ..sort((a, b) => a.abs().compareTo(b.abs()));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          goal == Goal.cleanBulk ? 'Superávit calórico' : 'Déficit calórico',
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final pct in options)
+              ChoiceChip(
+                label: Text(pct == 0 ? 'Mantenimiento' : _formatPct(pct)),
+                selected: pct == selectedPct,
+                onSelected: (_) => onChanged(pct),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Desglose BMR → mantenimiento → objetivo, con aviso si la meta queda por
+/// debajo del metabolismo basal.
+class _EnergyBreakdownCard extends StatelessWidget {
+  const _EnergyBreakdownCard({required this.breakdown});
+
+  final EnergyBreakdown breakdown;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final b = breakdown;
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final belowBmr = b.targetKcal < b.bmr.round();
+
+    Widget row(String label, String value, {bool bold = false}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: bold ? theme.textTheme.bodyMedium : muted,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Text(
+                value,
+                style: bold
+                    ? theme.textTheme.bodyMedium
+                        ?.copyWith(fontWeight: FontWeight.w700)
+                    : muted,
+              ),
+            ],
+          ),
+        );
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            row('Metabolismo basal (${b.formula.label})',
+                '${b.bmr.round()} kcal'),
+            row('Mantenimiento', '${b.maintenanceKcal} kcal'),
+            row('Ajuste', _formatPct(b.adjustmentPct)),
+            const Divider(),
+            row('Meta diaria', '${b.targetKcal} kcal', bold: true),
+            if (belowBmr) ...[
+              const SizedBox(height: 8),
+              Text(
+                'La meta queda por debajo de tu metabolismo basal. '
+                'Considera un déficit más suave.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 }

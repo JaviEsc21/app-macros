@@ -75,7 +75,7 @@ void main() {
       expect(profile.sex, Sex.female);
       expect(profile.birthDate, DateTime(1990, 5, 20));
       expect(profile.activityLevel, ActivityLevel.very);
-      expect(profile.goal, Goal.lose);
+      expect(profile.goal, Goal.cut);
       expect(profile.targetWeightKg, 58.0);
       expect(profile.macroSplit.proteinGPerKg, 2.2);
       expect(profile.macroSplit.fatGPerKg, 0.8);
@@ -91,7 +91,7 @@ void main() {
   });
 
   group('ProfileRepository.update', () {
-    test('mapea solo los campos no-null + id del usuario (upsert)', () async {
+    test('mapea solo los campos no-null + id del usuario (update)', () async {
       final repo = buildRepository();
       fake.handler = (request) => fakeJsonResponse('[]', 200, request: request);
 
@@ -101,14 +101,17 @@ void main() {
         birthDate: DateTime(1992, 3, 15),
         heightCm: 170.5,
         activityLevel: ActivityLevel.light,
-        goal: Goal.gain,
+        goal: Goal.cleanBulk,
         macroSplit: const MacroSplit(proteinGPerKg: 2.0, fatGPerKg: 1.0),
       );
 
       expect(fake.requests, hasLength(1));
       final req = fake.requests.single;
-      expect(req.method, 'POST');
+      // UPDATE (PATCH) filtrado por el id del usuario; un upsert parcial
+      // fallaba por los NOT NULL de `profiles` (email, sex, birth_date…).
+      expect(req.method, 'PATCH');
       expect(req.url.path, '/rest/v1/profiles');
+      expect(req.url.queryParameters['id'], 'eq.$fakeAuthUserId');
       final body = jsonDecode(req.body) as Map<String, dynamic>;
       expect(body['id'], fakeAuthUserId);
       expect(body['full_name'], 'Nuevo');
@@ -116,7 +119,7 @@ void main() {
       expect(body['birth_date'], '1992-03-15'); // YYYY-MM-DD sin hora
       expect(body['height_cm'], 170.5);
       expect(body['activity_level'], 'light');
-      expect(body['goal'], 'gain');
+      expect(body['goal'], 'cleanBulk');
       expect(body['macro_split'], {
         'protein_g_per_kg': 2.0,
         'fat_g_per_kg': 1.0,
@@ -143,7 +146,7 @@ void main() {
       await repo.update(targetWeightKg: 75.5);
 
       final req = fake.requests.single;
-      expect(req.method, 'POST');
+      expect(req.method, 'PATCH');
       expect(req.url.path, '/rest/v1/profiles');
       final body = jsonDecode(req.body) as Map<String, dynamic>;
       expect(body['target_weight_kg'], 75.5);

@@ -73,21 +73,94 @@ void main() {
       });
     });
 
-    group('calculateTargetKcal', () {
-      test('Perder peso: TDEE - 500', () {
-        expect(MifflinStJeor.calculateTargetKcal(2500, Goal.lose), 2000);
+    group('calculateTargetKcal (ajuste en % del TDEE)', () {
+      test('Definición: default −15 %', () {
+        expect(MifflinStJeor.calculateTargetKcal(2500, Goal.cut), 2125);
       });
 
-      test('Mantener peso: TDEE exacto', () {
-        expect(MifflinStJeor.calculateTargetKcal(2500, Goal.maintain), 2500);
+      test('Recomposición: default −10 %', () {
+        expect(MifflinStJeor.calculateTargetKcal(2500, Goal.recomp), 2250);
       });
 
-      test('Ganar peso: TDEE + 300', () {
-        expect(MifflinStJeor.calculateTargetKcal(2500, Goal.gain), 2800);
+      test('Volumen: default +10 %', () {
+        expect(MifflinStJeor.calculateTargetKcal(2500, Goal.cleanBulk), 2750);
       });
 
-      test('Perder peso: TDEE 2200 → 1700', () {
-        expect(MifflinStJeor.calculateTargetKcal(2200, Goal.lose), 1700);
+      test('ajuste explícito sustituye al default', () {
+        expect(
+          MifflinStJeor.calculateTargetKcal(2500, Goal.cut, adjustmentPct: -20),
+          2000,
+        );
+        expect(
+          MifflinStJeor.calculateTargetKcal(2500, Goal.recomp, adjustmentPct: 0),
+          2500,
+        );
+      });
+    });
+
+    group('Katch-McArdle + masa magra', () {
+      test('masa magra = peso × (1 − %grasa)', () {
+        expect(MifflinStJeor.leanMassKg(100, 30), closeTo(70.0, 0.001));
+      });
+
+      test('BMR = 370 + 21.6 × masa magra', () {
+        expect(MifflinStJeor.calculateBMRKatchMcArdle(70), closeTo(1882, 0.01));
+      });
+
+      test('masa de referencia: peso total sin %grasa, magra con %grasa', () {
+        expect(MifflinStJeor.macroReferenceMassKg(100, null), 100);
+        expect(MifflinStJeor.macroReferenceMassKg(100, 30), closeTo(70, 0.001));
+      });
+
+      test('breakdown sin %grasa usa Mifflin; con %grasa usa Katch', () {
+        final mifflin = MifflinStJeor.calculateBreakdown(
+          sex: Sex.male,
+          weightKg: 70,
+          heightCm: 175,
+          age: 30,
+          activityLevel: ActivityLevel.sedentary,
+          goal: Goal.recomp,
+        );
+        expect(mifflin.formula, BmrFormula.mifflinStJeor);
+        expect(mifflin.leanMassKg, isNull);
+
+        final katch = MifflinStJeor.calculateBreakdown(
+          sex: Sex.male,
+          weightKg: 70,
+          heightCm: 175,
+          age: 30,
+          activityLevel: ActivityLevel.sedentary,
+          goal: Goal.recomp,
+          bodyFatPct: 20,
+        );
+        expect(katch.formula, BmrFormula.katchMcArdle);
+        expect(katch.leanMassKg, closeTo(56, 0.001));
+        expect(katch.adjustmentPct, -10);
+      });
+
+      test('caso de ejemplo: 95 kg, 30 % grasa, sedentario, −15 %, 2.2/0.9',
+          () {
+        final result = MifflinStJeor.calculateAll(
+          sex: Sex.male,
+          weightKg: 95,
+          heightCm: 175,
+          age: 30,
+          activityLevel: ActivityLevel.sedentary,
+          goal: Goal.cut,
+          split: const MacroSplit(proteinGPerKg: 2.2, fatGPerKg: 0.9),
+          bodyFatPct: 30,
+        );
+        // Masa magra = 66.5 kg → BMR = 370 + 21.6 × 66.5 = 1806.4
+        expect(result.bmrKcal, 1806);
+        // TDEE = 1806.4 × 1.2 = 2167.7
+        expect(result.tdeeKcal, 2168);
+        // Meta = 2167.7 × 0.85 = 1842.5
+        expect(result.targetCaloriesKcal, 1843);
+        // g/kg sobre masa magra: P = 146.3 g, G = 59.85 g
+        expect(result.targetProteinG, closeTo(146.3, 0.1));
+        expect(result.targetFatG, closeTo(59.85, 0.1));
+        // Carbos = (1843 − 585.2 − 538.65) / 4 ≈ 179.8 g
+        expect(result.targetCarbsG, closeTo(179.8, 0.5));
       });
     });
 
@@ -95,15 +168,10 @@ void main() {
       test('70kg, 2.0g/kg prot, 1.0g/kg fat, 2000 kcal target', () {
         final macros = MifflinStJeor.calculateMacroGrams(
           targetKcal: 2000,
-          weightKg: 70,
+          referenceMassKg: 70,
           split: const MacroSplit(proteinGPerKg: 2.0, fatGPerKg: 1.0),
         );
-        // Protein: 70 × 2.0 = 140.0g
-        // Fat: 70 × 1.0 = 70.0g
-        // Protein kcal: 140 × 4 = 560
-        // Fat kcal: 70 × 9 = 630
-        // Carbs kcal: 2000 - 560 - 630 = 810
-        // Carbs g: 810 / 4 = 202.5g
+        // P 140 g (560 kcal), G 70 g (630 kcal) → carbos (2000−1190)/4
         expect(macros.proteinG, closeTo(140.0, 0.1));
         expect(macros.fatG, closeTo(70.0, 0.1));
         expect(macros.carbsG, closeTo(202.5, 0.1));
@@ -112,15 +180,10 @@ void main() {
       test('80kg, 2.2g/kg prot, 0.8g/kg fat, 2500 kcal target', () {
         final macros = MifflinStJeor.calculateMacroGrams(
           targetKcal: 2500,
-          weightKg: 80,
+          referenceMassKg: 80,
           split: const MacroSplit(proteinGPerKg: 2.2, fatGPerKg: 0.8),
         );
-        // Protein: 80 × 2.2 = 176.0g
-        // Fat: 80 × 0.8 = 64.0g
-        // Protein kcal: 176 × 4 = 704
-        // Fat kcal: 64 × 9 = 576
-        // Carbs kcal: 2500 - 704 - 576 = 1220
-        // Carbs g: 1220 / 4 = 305.0g
+        // P 176 g (704 kcal), G 64 g (576 kcal) → carbos (2500−1280)/4
         expect(macros.proteinG, closeTo(176.0, 0.1));
         expect(macros.fatG, closeTo(64.0, 0.1));
         expect(macros.carbsG, closeTo(305.0, 0.1));
@@ -129,69 +192,56 @@ void main() {
       test('carbs go to 0 when protein+fat exceed target kcal', () {
         final macros = MifflinStJeor.calculateMacroGrams(
           targetKcal: 1200,
-          weightKg: 100,
+          referenceMassKg: 100,
           split: const MacroSplit(proteinGPerKg: 3.0, fatGPerKg: 1.5),
         );
-        // Protein: 100 × 3.0 = 300g → 1200 kcal
-        // Fat: 100 × 1.5 = 150g → 1350 kcal
-        // Total already exceeds 1200 kcal → carbs = 0
         expect(macros.carbsG, closeTo(0.0, 0.1));
       });
     });
 
     group('calculateAll (pipeline completo, g/kg)', () {
-      test('Hombre, 70kg, 175cm, 30a, ligero, perder, 2.0/1.0', () {
+      test('Hombre, 70kg, 175cm, 30a, ligero, definición, 2.0/1.0', () {
         final result = MifflinStJeor.calculateAll(
           sex: Sex.male,
           weightKg: 70,
           heightCm: 175,
           age: 30,
           activityLevel: ActivityLevel.light,
-          goal: Goal.lose,
+          goal: Goal.cut,
           split: const MacroSplit(proteinGPerKg: 2.0, fatGPerKg: 1.0),
         );
 
-        // BMR = 1648.75 → round = 1649
+        // BMR = 1648.75 → 1649; TDEE = 2267.03 → 2267
         expect(result.bmrKcal, 1649);
-        // TDEE = 1648.75 × 1.375 = 2267.03 → round = 2267
         expect(result.tdeeKcal, 2267);
-        // Target = 2267 - 500 = 1767
-        expect(result.targetCaloriesKcal, 1767);
-        // Protein: 70 × 2.0 = 140.0g
-        // Fat: 70 × 1.0 = 70.0g
-        // Protein kcal: 560, Fat kcal: 630
-        // Carbs kcal: 1767 - 560 - 630 = 577
-        // Carbs g: 577 / 4 = 144.25
+        // Meta = 2267.03 × 0.85 = 1926.98 → 1927
+        expect(result.targetCaloriesKcal, 1927);
+        // Carbos = (1927 − 560 − 630) / 4 = 184.25
         expect(result.targetProteinG, closeTo(140.0, 0.1));
         expect(result.targetFatG, closeTo(70.0, 0.1));
-        expect(result.targetCarbsG, closeTo(144.3, 0.5));
+        expect(result.targetCarbsG, closeTo(184.3, 0.5));
       });
 
-      test('Mujer, 60kg, 165cm, 25a, moderado, mantener, 1.8/0.9', () {
+      test('Mujer, 60kg, 165cm, 25a, moderado, recomp, 1.8/0.9', () {
         final result = MifflinStJeor.calculateAll(
           sex: Sex.female,
           weightKg: 60,
           heightCm: 165,
           age: 25,
           activityLevel: ActivityLevel.moderate,
-          goal: Goal.maintain,
+          goal: Goal.recomp,
           split: const MacroSplit(proteinGPerKg: 1.8, fatGPerKg: 0.9),
         );
 
-        // BMR = 1345.25 → round = 1345
+        // BMR = 1345.25 → 1345; TDEE = 2085.14 → 2085
         expect(result.bmrKcal, 1345);
-        // TDEE = 1345.25 × 1.55 = 2085.14 → round = 2085
         expect(result.tdeeKcal, 2085);
-        // Target = 2085 (maintain)
-        expect(result.targetCaloriesKcal, 2085);
-        // Protein: 60 × 1.8 = 108.0g
-        // Fat: 60 × 0.9 = 54.0g
-        // Protein kcal: 432, Fat kcal: 486
-        // Carbs kcal: 2085 - 432 - 486 = 1167
-        // Carbs g: 1167 / 4 = 291.75
+        // Meta = 2085.14 × 0.90 = 1876.6 → 1877
+        expect(result.targetCaloriesKcal, 1877);
+        // Carbos = (1877 − 432 − 486) / 4 = 239.75
         expect(result.targetProteinG, closeTo(108.0, 0.1));
         expect(result.targetFatG, closeTo(54.0, 0.1));
-        expect(result.targetCarbsG, closeTo(291.8, 0.5));
+        expect(result.targetCarbsG, closeTo(239.8, 0.5));
       });
     });
   });

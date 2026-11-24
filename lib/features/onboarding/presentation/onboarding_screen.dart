@@ -149,7 +149,7 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
       'birth_date': state.birthDate!.toIso8601String().split('T').first,
       'height_cm': state.heightCm,
       'activity_level': state.activityLevel!.name,
-      'goal': state.goal!.name,
+      'goal': state.goal!.toDbValue(),
       'macro_split': state.macroSplit.toMap(),
     });
 

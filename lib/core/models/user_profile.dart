@@ -10,6 +10,8 @@ class UserProfile {
     required this.activityLevel,
     required this.goal,
     this.targetWeightKg,
+    this.bodyFatPct,
+    this.calorieAdjustmentPct,
     this.macroSplit = const MacroSplit.defaultSplit(),
   });
 
@@ -36,11 +38,10 @@ class UserProfile {
         (a) => a.name == json['activity_level'],
         orElse: () => ActivityLevel.moderate,
       ),
-      goal: Goal.values.firstWhere(
-        (g) => g.name == json['goal'],
-        orElse: () => Goal.maintain,
-      ),
+      goal: Goal.fromLegacy(json['goal'] as String?),
       targetWeightKg: (json['target_weight_kg'] as num?)?.toDouble(),
+      bodyFatPct: (json['body_fat_pct'] as num?)?.toDouble(),
+      calorieAdjustmentPct: (json['calorie_adjustment_pct'] as num?)?.toInt(),
       macroSplit: json['macro_split'] is Map<String, dynamic>
           ? MacroSplit.fromMap(json['macro_split'] as Map<String, dynamic>)
           : const MacroSplit.defaultSplit(),
@@ -56,6 +57,13 @@ class UserProfile {
   final ActivityLevel activityLevel;
   final Goal goal;
   final double? targetWeightKg;
+
+  /// % de grasa corporal (opcional). Si existe: BMR Katch-McArdle y g/kg
+  /// sobre masa magra.
+  final double? bodyFatPct;
+
+  /// Ajuste calórico en % del TDEE; `null` = default del [goal].
+  final int? calorieAdjustmentPct;
   final MacroSplit macroSplit;
 
   int get age => birthDate.ageYears;
@@ -68,6 +76,8 @@ class UserProfile {
     ActivityLevel? activityLevel,
     Goal? goal,
     double? targetWeightKg,
+    double? bodyFatPct,
+    int? calorieAdjustmentPct,
     MacroSplit? macroSplit,
   }) {
     return UserProfile(
@@ -80,6 +90,8 @@ class UserProfile {
       activityLevel: activityLevel ?? this.activityLevel,
       goal: goal ?? this.goal,
       targetWeightKg: targetWeightKg ?? this.targetWeightKg,
+      bodyFatPct: bodyFatPct ?? this.bodyFatPct,
+      calorieAdjustmentPct: calorieAdjustmentPct ?? this.calorieAdjustmentPct,
       macroSplit: macroSplit ?? this.macroSplit,
     );
   }
@@ -118,19 +130,50 @@ enum ActivityLevel {
 }
 
 enum Goal {
-  lose('Perder peso'),
-  maintain('Mantener peso'),
-  gain('Ganar peso');
+  cleanBulk('Volumen (limpio)'),
+  cut('Definición'),
+  recomp('Recomposición corporal');
 
   const Goal(this.label);
   final String label;
+
+  /// Compatibilidad con valores antiguos guardados en BD
+  static Goal fromLegacy(String? value) {
+    return switch (value) {
+      'gain' => Goal.cleanBulk,
+      'lose' => Goal.cut,
+      'maintain' => Goal.recomp,
+      'cleanBulk' => Goal.cleanBulk,
+      'cut' => Goal.cut,
+      'recomp' => Goal.recomp,
+      _ => Goal.recomp,
+    };
+  }
+
+  /// Valor a guardar en BD (usamos los nuevos nombres)
+  String toDbValue() => name;
+
+  /// Ajuste calórico por defecto, en % del TDEE.
+  int get defaultAdjustmentPct => switch (this) {
+        Goal.cut => -15,
+        Goal.recomp => -10,
+        Goal.cleanBulk => 10,
+      };
+
+  /// Opciones de ajuste (en %) ofrecidas en la UI para este objetivo.
+  List<int> get adjustmentOptions => switch (this) {
+        Goal.cut => const [-10, -15, -20, -25],
+        Goal.recomp => const [0, -5, -10],
+        Goal.cleanBulk => const [5, 10, 15],
+      };
 }
 
-/// Configuración de macros basada en gramos por kg de peso corporal.
+/// Configuración de macros en gramos por kg. La masa de referencia es la
+/// masa magra si el perfil tiene % de grasa, o el peso total si no.
 ///
 /// Flujo de cálculo:
-/// 1. Proteína = weightKg × proteinGPerKg → kcal = grams × 4
-/// 2. Grasa    = weightKg × fatGPerKg    → kcal = grams × 9
+/// 1. Proteína = masa × proteinGPerKg → kcal = grams × 4
+/// 2. Grasa    = masa × fatGPerKg    → kcal = grams × 9
 /// 3. Carbos   = (targetKcal − proteinKcal − fatKcal) / 4
 class MacroSplit {
   const MacroSplit({required this.proteinGPerKg, required this.fatGPerKg});

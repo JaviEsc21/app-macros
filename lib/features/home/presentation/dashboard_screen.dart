@@ -101,19 +101,6 @@ class DashboardScreen extends ConsumerWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: _QuickAction(
-                      icon: Icons.monitor_weight_rounded,
-                      label: 'Peso',
-                      color: AppColors.neonPurple,
-                      onTap: () => context.push('/weight'),
-                    ),
-                  ),
-                ],
-              ),
               const SizedBox(height: 24),
 
               // ─── Comidas de hoy ───

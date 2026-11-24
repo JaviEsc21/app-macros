@@ -19,7 +19,7 @@ void main() {
         birthDate: DateTime(1990, 5, 20),
         heightCm: 175.0,
         activityLevel: ActivityLevel.moderate,
-        goal: Goal.maintain,
+        goal: Goal.recomp,
         macroSplit: const MacroSplit.defaultSplit(),
       );
 

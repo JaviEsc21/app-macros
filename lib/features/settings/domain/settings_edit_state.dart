@@ -43,6 +43,8 @@ class TargetsEditState {
     required this.goal,
     required this.macroSplit,
     this.targetWeightKg,
+    this.bodyFatPct,
+    this.calorieAdjustmentPct,
     this.weightEdited = false,
     this.dirty = false,
   });
@@ -53,6 +55,16 @@ class TargetsEditState {
   final Goal goal;
   final MacroSplit macroSplit;
   final double? targetWeightKg;
+
+  /// % de grasa corporal (null = desconocido → Mifflin + g/kg peso total).
+  final double? bodyFatPct;
+
+  /// Ajuste calórico en % del TDEE (null = default del objetivo).
+  final int? calorieAdjustmentPct;
+
+  /// Ajuste efectivo: el elegido, o el default del objetivo.
+  int get effectiveAdjustmentPct =>
+      calorieAdjustmentPct ?? goal.defaultAdjustmentPct;
 
   /// `true` si el usuario editó manualmente el campo de peso. Evita persistir
   /// un `weight_log` ficticio (70.0) cuando no hay registro previo.
@@ -69,6 +81,8 @@ class TargetsEditState {
     Goal? goal,
     MacroSplit? macroSplit,
     double? targetWeightKg,
+    double? Function()? bodyFatPct,
+    int? Function()? calorieAdjustmentPct,
     bool? weightEdited,
     bool? dirty,
   }) {
@@ -79,6 +93,10 @@ class TargetsEditState {
       goal: goal ?? this.goal,
       macroSplit: macroSplit ?? this.macroSplit,
       targetWeightKg: targetWeightKg ?? this.targetWeightKg,
+      bodyFatPct: bodyFatPct != null ? bodyFatPct() : this.bodyFatPct,
+      calorieAdjustmentPct: calorieAdjustmentPct != null
+          ? calorieAdjustmentPct()
+          : this.calorieAdjustmentPct,
       weightEdited: weightEdited ?? this.weightEdited,
       dirty: dirty ?? this.dirty,
     );
@@ -127,6 +145,8 @@ class TargetsEditNotifier extends StateNotifier<TargetsEditState> {
     required Goal goal,
     required MacroSplit macroSplit,
     double? targetWeightKg,
+    double? bodyFatPct,
+    int? calorieAdjustmentPct,
   }) {
     state = TargetsEditState(
       weightKg: weightKg,
@@ -135,6 +155,8 @@ class TargetsEditNotifier extends StateNotifier<TargetsEditState> {
       goal: goal,
       macroSplit: macroSplit,
       targetWeightKg: targetWeightKg,
+      bodyFatPct: bodyFatPct,
+      calorieAdjustmentPct: calorieAdjustmentPct,
     );
   }
 
@@ -154,8 +176,24 @@ class TargetsEditNotifier extends StateNotifier<TargetsEditState> {
     state = state.copyWith(activityLevel: value, dirty: true);
   }
 
+  /// Al cambiar de objetivo el ajuste vuelve al default del nuevo objetivo
+  /// (un -20 % de definición no tiene sentido en volumen).
   void setGoal(Goal value) {
-    state = state.copyWith(goal: value, dirty: true);
+    if (value == state.goal) return;
+    state = state.copyWith(
+      goal: value,
+      calorieAdjustmentPct: () => null,
+      dirty: true,
+    );
+  }
+
+  void setCalorieAdjustmentPct(int value) {
+    state = state.copyWith(calorieAdjustmentPct: () => value, dirty: true);
+  }
+
+  /// `null` borra el % de grasa (vuelve a Mifflin + g/kg sobre peso total).
+  void setBodyFatPct(double? value) {
+    state = state.copyWith(bodyFatPct: () => value, dirty: true);
   }
 
   void setProteinGPerKg(double value) {

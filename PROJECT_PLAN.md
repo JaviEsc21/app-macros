@@ -1,8 +1,8 @@
 # PROJECT_PLAN.md — App de Conteo de Macros y Control de Peso
 
 > **Documento maestro de planificación y arquitectura.**
-> Última actualización: 2026-09-16
-> Estado: **Fase 5 EN PAUSA EXTERNA (2026-08-30).** Garmin suspendió el programa de desarrolladores (sin fecha de reapertura): la tarea 5.1 queda **bloqueada externamente** y el peso se registra de forma **manual** (báscula Garmin Index 2). Nueva decisión **D8** implementada y completa — **"Calorías gastadas del día"**: registro manual activo, preparada para fuente Garmin (Vívosmart 5) futura. **273/273 tests verdes** (refactor UI del Diario a lista plana + gastadas en el resumen §8.3f + dashboard materializado §8.7 + edición de "Mi perfil" y "Objetivos" §8.8 + selector de Tema y Exportar datos en CSV §8.9 + edición de alimentos propios §8.10 + **deuda consolidada §8.11**: tema claro 7 pantallas + `targetWeightKg` + `FatSecret source` + **OCR reforzado y opción B cerrada §8.14**: doble intento OCR + parseo por geometría + tema claro en `dishes_screen` + aviso modo Barcode + `targetWeightKg` y `FatSecret source` verificados + **decisión D10** (repo de uso personal, H4 resuelto) confirmada y commiteada §8.15). Repo git con commits `ec70b7c` (inicial), `71f713f`, `281be1b`, `39f4286`, `9f00a26`, `b0ace50` (deuda consolidada + opción B, §8.14) y `ee97d49` (D10, §8.15) (working tree limpio).
+> Última actualización: 2026-10-25
+> **Estado actualizado (2026-10-25):** Garmin habilitó la API Personal oficial para uso propio. En progreso: importación manual de pesajes desde Flutter (`GarminPersonalApiService`), con clave guardada en almacenamiento seguro local y lecturas idempotentes a `weight_logs`. La clave se valida antes de guardarse, los pesajes se convierten de gramos a kg y el lote informa resultados parciales. La API Personal usa consultas pull y no requiere alta empresarial; el flujo anterior de webhook/OAuth Health API queda como arquitectura histórica y no es el camino de esta integración. La compilación/instalación en teléfono queda pendiente: Docker Desktop no estaba activo y no se generó un APK nuevo. El resto del resumen de implementación corresponde al cierre del 2026-09-16.
 
 ---
 
@@ -20,7 +20,7 @@ Todas las decisiones de producto fueron confirmadas explícitamente por el usuar
 | D5 | Garmin | **Solo peso en v1**, pero arquitectura preparada para extender a pasos/sueño/FC | Edge Function genérica por `summary_type`, tabla de auditoría |
 | D6 | Monetización | **Ninguna** | Sin paywalls, sin tablas de suscripción |
 | D7 | Social | **No compartir platillos** — todo privado | Sin `is_public`, sin tablas de sharing, RLS estricto por usuario |
-| D8 | Calorías gastadas/día | **En alcance; fuente MANUAL activa + Garmin (Vívosmart 5) como fuente automática futura** (Garmin en pausa). Un valor total por día/usuario, editable (upsert). Balance: `restantes = meta − ingeridas + gastadas` | Tabla `burn_logs` (`UNIQUE(user_id, logged_date)`, CHECK 0–10000, `source` manual/garmin, `garmin_summary_id` listo). UI: fila "Calorías gastadas" integrada en la tarjeta de resumen del Diario (sin bloque separado). Migración `20260830000000_add_burn_logs.sql` |
+| D8 | Calorías gastadas/día | **En alcance; fuente MANUAL activa + Garmin Personal API en integración para uso propio**. Un valor total por día/usuario, editable (upsert). Balance: `restantes = meta − ingeridas + gastadas` | Tabla `burn_logs` (`UNIQUE(user_id, logged_date)`, CHECK 0–10000, `source` manual/garmin, `garmin_summary_id` listo). UI: fila "Calorías gastadas" integrada en la tarjeta de resumen del Diario (sin bloque separado). Migración `20260830000000_add_burn_logs.sql` |
 | D9 | iOS deep-link `appmacros://garmin/callback` | **FUERA DE ALCANCE** — el usuario solo usa Android. El intent-filter Android ya funciona; el URI scheme iOS (`CFBundleURLTypes` en Info.plist) NO se implementa | Sin configuración iOS. Anotado en Fase 5 (§8.3e, tarea 5.4): "no aplica" mientras no haya dispositivo iOS |
 | D10 | Privacidad del repo | **Solo uso personal (2026-09-16)** — el repositorio NO se hará público, la app la usa únicamente el usuario | Reafirma D2. **H4 RESUELTO por decisión**: el secret de FatSecret en `api_config.dart` (cliente) queda aceptado — no se moverá a variables de entorno ni se añadirá CI remoto. Sin remoto GitHub; el workflow local de CI sigue disponible pero no es prioritario |
 
@@ -1085,3 +1085,46 @@ Leyenda: ⬜ no iniciado · 🟡 en curso/bloqueado · ⛔ bloqueado externament
 - **`onAuthStateChange`** emite eventos continuamente. Se recomienda escuchar en `initState` de un widget raíz (`AppMacros`) y cancelar en `dispose`.
 - **`MacroSplit`** ahora guarda `protein_g_per_kg` + `fat_g_per_kg` en JSONB (no porcentajes). Los carbohidratos se calculan como remainder: `(targetKcal − proteinKcal − fatKcal) / 4`.
 - **Flujo de macros (D3 actualizado)**: 1) Proteína = weightKg × proteinGPerKg, 2) Grasa = weightKg × fatGPerKg, 3) Carbos = (targetKcal − P×4 − G×9) / 4. Defaults: 2.0 g/kg prot, 1.0 g/kg grasa.
+
+### 8.16 INICIO — Garmin Connect Personal API (2026-10-25)
+
+**Estado:** sincronización personal implementada en código; falta validarla con la clave y datos reales del usuario.
+
+- Garmin ofrece una API Personal para leer los datos propios mediante una clave que se crea desde Garmin Connect Web. La clave tiene expiración seleccionable (30, 90, 180 días o un año) y solo se muestra una vez; los tokens de acceso duran 24 horas. Fuentes: [FAQ oficial](https://developer.garmin.com/gc-developer-program/personal/personal-faq) y [descripción de niveles](https://developer.garmin.com/gc-developer-program/overview/).
+- `lib/features/garmin/data/garmin_personal_api_service.dart`: valida la clave contra el endpoint de token antes de guardarla en `FlutterSecureStorage`; consulta `GET /weight-service/weight/range/{startDate}/{endDate}?includeAll=true` en ventana de hasta 52 semanas.
+- `GarminConnectScreen` permite guardar/reemplazar/eliminar la clave y lanzar la sincronización manual. Los datos se importan a `weight_logs` como fuente `garmin`; usa `weightPk` cuando esté presente y como alternativa timestamp o fecha+valor para formar el ID idempotente.
+- La respuesta Garmin para mediciones de peso usa gramos; el importador convierte explícitamente a kg. Los errores de persistencia por registro no interrumpen el lote; la pantalla resume importados, omitidos y fallidos.
+- `WeightRepository.upsertGarminWeight` persiste el pesaje con `user_id` de la sesión autenticada y actualiza por `(user_id, garmin_summary_id)`.
+- La conexión es local a este teléfono y cuenta personal: no se sube la clave ni el token a Supabase. La API Personal no debe confundirse con la Business API (webhooks push/OAuth para aplicaciones de varias personas).
+- **Pendiente de la siguiente sesión:** crear la clave desde Garmin Connect y verificar con datos reales que el endpoint responde en la cuenta, el envelope coincide con el contrato y los pesajes aparecen correctamente en el historial. La conversión de unidades sigue el contrato de Garmin (gramos); no se intentará inferir la unidad por el valor.
+- El OAuth empresarial + webhook de las secciones históricas no es usado por la API Personal. Conservarlo identificado como implementación legacy hasta decidir si se elimina; no solicitar `client_id/client_secret` para esta app personal.
+
+### 8.17 CONTINUACIÓN — mejoras Garmin y estado de ejecución (2026-10-25)
+
+- La pantalla solo marca la clave configurada tras obtener correctamente un token Personal API; claves vacías o rechazadas no se guardan. El token es temporal y no se persiste.
+- La conversión de `weight` ahora es explícitamente `gramos / 1000`; se eliminó la heurística por umbral `> 300`.
+- IDs de importación priorizan `weightPk`; fallback a timestamp y, si no viene, fecha + peso. La persistencia continúa con upsert por `(user_id, garmin_summary_id)`.
+- Si un pesaje individual falla al guardarse, el lote sigue procesando los demás. La UI informa importados, omitidos por datos incompletos y fallidos.
+- Análisis ejecutado: `dart analyze lib/features/garmin lib/features/weight` terminó sin errores; reportó 5 issues informativos de estilo (`prefer_initializing_formals`, dos en el OAuth legacy y tres en constructores existentes/nuevo). No se ejecutó la suite de pruebas.
+- Intento de build: `flutter build apk --debug` y reintentos con `--no-pub`/`--verbose` quedaron sin salida. La compilación se detuvo; el APK existente en `build/app/outputs/flutter-apk/app-debug.apk` es previo a estos cambios y no debe instalarse para probarlos.
+- Diagnóstico: Docker Desktop no estaba ejecutándose (Docker no pudo abrir `dockerDesktopLinuxEngine`); `supabase status` tampoco pudo completarse desde la sesión por falta de acceso de escritura a `%USERPROFILE%\\.supabase\\telemetry.json`. `adb.exe` existe en el SDK configurado, pero no se confirmó ningún dispositivo conectado porque el entorno aislado resolvió `%LOCALAPPDATA%` a una ruta sandbox.
+- **Para retomar:** iniciar Docker Desktop, ejecutar `supabase start`, confirmar la IP LAN del PC para `SUPABASE_URL`, conectar el teléfono con depuración USB y generar un APK debug nuevo antes de ingresar la clave en Ajustes → Garmin. No pedir ni pegar la clave en el chat; ingresarla solamente en la app.
+
+### 8.18 FIX — guardar Objetivos fallaba en Supabase (2026-10-25)
+
+- **Síntoma:** en Ajustes → Objetivos, cambiar el objetivo y pulsar Guardar no persistía nada.
+- **Causa raíz:** `ProfileRepository.update` usaba `.upsert(data)` con un payload parcial. `upsert` genera `INSERT ... ON CONFLICT`, y PostgreSQL valida los `NOT NULL` del tuple de INSERT (`email`, `sex`, `birth_date`, etc.) **antes** de resolver el conflicto, aunque la fila ya exista. Log de Postgres: `null value in column "email" of relation "profiles" violates not-null constraint`.
+- **Fix:** `lib/features/settings/data/profile_repository.dart` ahora hace `.update(data).eq('id', uid)`. Verificado en la BD local con un UPDATE parcial dentro de transacción (`UPDATE 1` + `ROLLBACK`).
+- **Tests:** `profile_repository_test.dart` espera `PATCH` y el filtro `id=eq.<uid>`; nuevo test de regresión en `targets_edit_screen_test.dart` («cambiar el objetivo y guardar persiste el nuevo valor»). Resultado: `flutter analyze` 0 errores (18 infos preexistentes) y **277/277 tests verdes**.
+- **Datos:** los guardados fallidos habían insertado 3 `weight_logs` manuales de 113.0 kg (00:38, 00:39 y 00:44 UTC). Se eliminaron los dos más antiguos y se conservó el más reciente (00:44:54 UTC) como peso actual.
+- **Estado WIP relacionado:** el atajo «Peso» se quitó del dashboard y las entradas de Ajustes/rutas `/weight` y `/garmin` no son accesibles desde la UI; pendiente decidir si se restauran o se retiran definitivamente. El APK en `build/` sigue siendo anterior a estos cambios; el build/instalación quedó para otra sesión.
+
+### 8.19 Cálculo de metas: Katch-McArdle, déficit en % y g/kg sobre masa magra (2026-11-24)
+
+- **Motivo:** los carbos (macro residual) salían demasiado altos. El factor de actividad y el déficit fijo (−500/−300 kcal) inflaban la meta, y todo ese exceso iba a carbos. Con 113 kg y 35 % de grasa, Mifflin y los g/kg sobre peso total también distorsionaban.
+- **Motor** (`lib/core/services/mifflin_st_jeor.dart`): con `bodyFatPct`, el BMR usa **Katch-McArdle** (`370 + 21.6 × masa magra`) y los g/kg de proteína/grasa se aplican sobre la **masa magra**. Sin % de grasa se mantiene Mifflin y el peso total. Nuevo `calculateBreakdown` → `EnergyBreakdown` (fórmula, BMR, mantenimiento, ajuste %, meta, masa magra).
+- **Ajuste en % del TDEE** (ya no kcal fijas): defaults Definición −15 %, Recomp −10 %, Volumen +10 %. Opciones: Definición −10/−15/−20/−25, Recomp 0/−5/−10, Volumen +5/+10/+15. Al cambiar de objetivo, el ajuste vuelve al default.
+- **BD:** migración `20261124000000_add_body_fat_and_adjustment_pct.sql` → `profiles.body_fat_pct` (3–70, opcional) y `profiles.calorie_adjustment_pct` (−30..20, NULL = default del objetivo). **Pendiente de aplicar** (`supabase migration up --local`, junto con `20261025143000_update_goal_constraint.sql`).
+- **UI Objetivos:** campo opcional «Grasa corporal (%)» (vaciarlo vuelve a Mifflin), chips de déficit/superávit, tarjeta con el desglose BMR → mantenimiento → ajuste → meta y aviso si la meta queda por debajo del BMR. Etiqueta «g/kg sobre masa magra (X kg)» o «sobre peso total». El onboarding no cambia: los perfiles nuevos usan Mifflin y el ajuste por defecto.
+- **Caso de ejemplo:** perfil sedentario en definición. Con 95 kg, 30 % de grasa, −15 % y 2.2/0.9 salen unas **1843 kcal, 146 g de proteína, 60 g de grasa y ~180 g de carbos**.
+- **Verificación:** `flutter analyze` 0 errores (18 infos preexistentes). **286/286 tests verdes** (+9: Katch-McArdle, masa magra, breakdown, caso real y 4 widget tests de Objetivos).

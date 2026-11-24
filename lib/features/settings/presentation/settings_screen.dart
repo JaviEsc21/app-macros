@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../main.dart';
 import '../../../router.dart';
-import '../../garmin/domain/garmin_providers.dart';
 import '../data/export_service.dart';
 import '../domain/export_providers.dart';
 import '../domain/theme_provider.dart';
@@ -66,15 +65,6 @@ class SettingsScreen extends ConsumerWidget {
         _SettingsSection(
           title: 'Datos',
           children: [
-            _SettingsTile(
-              icon: Icons.monitor_weight_rounded,
-              title: 'Peso',
-              subtitle: 'Historial y registrar peso',
-              onTap: () {
-                context.push('/weight');
-              },
-            ),
-            ..._garminTile(context, ref),
             const _ExportTile(),
           ],
         ),
@@ -117,23 +107,6 @@ class SettingsScreen extends ConsumerWidget {
         ),
       ],
     );
-  }
-
-  /// Tile dinámico de Garmin: navega a la pantalla de conexión y refleja el
-  /// estado de conexión persistido (desconectado/conectado).
-  List<Widget> _garminTile(BuildContext context, WidgetRef ref) {
-    final isConnected =
-        ref.watch(garminStatusProvider).valueOrNull ?? false;
-    return [
-      _SettingsTile(
-        icon: Icons.link_rounded,
-        title: 'Garmin',
-        subtitle: isConnected ? 'Conectado' : 'Conectar dispositivo',
-        onTap: () {
-          context.push('/garmin');
-        },
-      ),
-    ];
   }
 }
 
