@@ -1,17 +1,18 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../weight/domain/weight_providers.dart';
+import '../../diary/domain/burn_providers.dart';
 import '../data/garmin_personal_api_service.dart';
 import 'garmin_connection_state.dart';
 
-/// Integración para uso personal mediante Garmin Connect Personal API.
+/// Integración para uso personal mediante Garmin Connect Personal API:
+/// importa las calorías activas del día a `burn_logs`.
 final garminPersonalApiServiceProvider = Provider<GarminPersonalApiService>((
   ref,
 ) {
   return GarminPersonalApiService(
     supabase: Supabase.instance.client,
-    weightRepository: ref.watch(weightRepositoryProvider),
+    burnRepository: ref.watch(burnLogRepositoryProvider),
   );
 });
 

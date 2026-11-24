@@ -9,6 +9,7 @@ class UserProfile {
     required this.heightCm,
     required this.activityLevel,
     required this.goal,
+    this.weightKg,
     this.targetWeightKg,
     this.bodyFatPct,
     this.calorieAdjustmentPct,
@@ -39,6 +40,7 @@ class UserProfile {
         orElse: () => ActivityLevel.moderate,
       ),
       goal: Goal.fromLegacy(json['goal'] as String?),
+      weightKg: (json['weight_kg'] as num?)?.toDouble(),
       targetWeightKg: (json['target_weight_kg'] as num?)?.toDouble(),
       bodyFatPct: (json['body_fat_pct'] as num?)?.toDouble(),
       calorieAdjustmentPct: (json['calorie_adjustment_pct'] as num?)?.toInt(),
@@ -56,6 +58,10 @@ class UserProfile {
   final double heightCm;
   final ActivityLevel activityLevel;
   final Goal goal;
+
+  /// Peso actual (kg) usado para calcular las metas. La app no guarda
+  /// historial de peso: el seguimiento se hace en Garmin Connect.
+  final double? weightKg;
   final double? targetWeightKg;
 
   /// % de grasa corporal (opcional). Si existe: BMR Katch-McArdle y g/kg
@@ -75,6 +81,7 @@ class UserProfile {
     double? heightCm,
     ActivityLevel? activityLevel,
     Goal? goal,
+    double? weightKg,
     double? targetWeightKg,
     double? bodyFatPct,
     int? calorieAdjustmentPct,
@@ -89,6 +96,7 @@ class UserProfile {
       heightCm: heightCm ?? this.heightCm,
       activityLevel: activityLevel ?? this.activityLevel,
       goal: goal ?? this.goal,
+      weightKg: weightKg ?? this.weightKg,
       targetWeightKg: targetWeightKg ?? this.targetWeightKg,
       bodyFatPct: bodyFatPct ?? this.bodyFatPct,
       calorieAdjustmentPct: calorieAdjustmentPct ?? this.calorieAdjustmentPct,

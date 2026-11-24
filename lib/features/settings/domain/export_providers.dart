@@ -3,7 +3,6 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../diary/domain/burn_providers.dart';
 import '../../diary/domain/diary_providers.dart';
-import '../../weight/domain/weight_providers.dart';
 import '../data/export_service.dart';
 import '../data/share_plus_file_sharer.dart';
 
@@ -15,7 +14,6 @@ final fileSharerProvider = Provider<FileSharer>((ref) => const SharePlusFileShar
 final exportServiceProvider = Provider<ExportDataService>((ref) {
   return ExportDataService(
     mealLogs: ref.watch(mealLogRepositoryProvider),
-    weights: ref.watch(weightRepositoryProvider),
     burns: ref.watch(burnLogRepositoryProvider),
     sharer: ref.watch(fileSharerProvider),
     tempDir: getTemporaryDirectory,

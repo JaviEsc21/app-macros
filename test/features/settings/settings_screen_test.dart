@@ -6,7 +6,6 @@ import 'package:app_macros/features/garmin/domain/garmin_providers.dart';
 import 'package:app_macros/features/settings/data/export_service.dart';
 import 'package:app_macros/features/settings/domain/export_providers.dart';
 import 'package:app_macros/features/settings/presentation/settings_screen.dart';
-import 'package:app_macros/features/weight/domain/weight_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,13 +14,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../helpers/fake_burn_repository.dart';
 import '../../helpers/fake_file_sharer.dart';
 import '../../helpers/fake_meal_log_repository.dart';
-import '../../helpers/fake_weight_repository.dart';
 
 /// Pantalla de Ajustes: abre el selector de tema y exporta datos (confirmación
 /// → SnackBar de éxito / error), con repos y compartición fakes.
 void main() {
   late FakeMealLogRepository mealRepo;
-  late FakeWeightRepository weightRepo;
   late FakeBurnRepository burnRepo;
   late FakeFileSharer sharer;
   late Directory tempDir;
@@ -29,7 +26,6 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({'app_theme_mode': 'dark'});
     mealRepo = FakeMealLogRepository();
-    weightRepo = FakeWeightRepository();
     burnRepo = FakeBurnRepository();
     sharer = FakeFileSharer();
     tempDir = fakeExportTempDir();
@@ -42,12 +38,10 @@ void main() {
         // Evita tocar Supabase en el tile de Garmin.
         garminStatusProvider.overrideWith((ref) async => false),
         mealLogRepositoryProvider.overrideWithValue(mealRepo),
-        weightRepositoryProvider.overrideWithValue(weightRepo),
         burnLogRepositoryProvider.overrideWithValue(burnRepo),
         exportServiceProvider.overrideWithValue(
           ExportDataService(
             mealLogs: mealRepo,
-            weights: weightRepo,
             burns: burnRepo,
             sharer: sharer,
             tempDir: () async => tempDir,
@@ -90,7 +84,7 @@ void main() {
 
     // Diálogo de confirmación.
     expect(find.text('Exportar datos'), findsWidgets);
-    expect(find.textContaining('3 archivos CSV'), findsOneWidget);
+    expect(find.textContaining('2 archivos CSV'), findsOneWidget);
     expect(find.text('Cancelar'), findsOneWidget);
     expect(find.text('Exportar'), findsOneWidget);
 

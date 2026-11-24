@@ -16,6 +16,7 @@ class FakeProfileRepository implements ProfileRepository {
   double? lastHeightCm;
   ActivityLevel? lastActivityLevel;
   Goal? lastGoal;
+  double? lastWeightKg;
   double? lastTargetWeightKg;
   MacroSplit? lastMacroSplit;
   double? lastBodyFatPct;
@@ -49,6 +50,7 @@ class FakeProfileRepository implements ProfileRepository {
     double? heightCm,
     ActivityLevel? activityLevel,
     Goal? goal,
+    double? weightKg,
     double? targetWeightKg,
     double? bodyFatPct,
     bool clearBodyFatPct = false,
@@ -63,6 +65,7 @@ class FakeProfileRepository implements ProfileRepository {
     lastHeightCm = heightCm;
     lastActivityLevel = activityLevel;
     lastGoal = goal;
+    lastWeightKg = weightKg;
     lastTargetWeightKg = targetWeightKg;
     lastMacroSplit = macroSplit;
     lastBodyFatPct = bodyFatPct;

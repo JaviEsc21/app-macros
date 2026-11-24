@@ -1,5 +1,5 @@
 // ignore_for_file: prefer_initializing_formals
-// La firma pública del plan usa nombres `mealLogs/weights/burns/sharer/tempDir`
+// La firma pública del plan usa nombres `mealLogs/burns/sharer/tempDir`
 // (no privados) mientras que los campos son privados; el patrón es el mismo
 // que el resto de repositorios del proyecto (que ya reportan este lint).
 
@@ -8,10 +8,8 @@ import 'dart:io';
 
 import '../../../core/models/burn_entry.dart';
 import '../../../core/models/meal_entry.dart';
-import '../../../core/models/weight_entry.dart';
 import '../../diary/data/burn_log_repository.dart';
 import '../../diary/data/meal_log_repository.dart';
-import '../../weight/data/weight_repository.dart';
 
 /// Error propio de la exportación de datos.
 class ExportException implements Exception {
@@ -27,7 +25,7 @@ abstract class FileSharer {
   Future<void> shareFiles(List<String> paths, {String? subject});
 }
 
-/// Servicio que exporta los datos del usuario (comidas, peso y gasto) a 3
+/// Servicio que exporta los datos del usuario (comidas y gasto) a 2
 /// archivos CSV y los comparte.
 ///
 /// Formato es_MX (para que Excel es_MX los abra bien):
@@ -44,62 +42,52 @@ abstract class FileSharer {
 class ExportDataService {
   ExportDataService({
     required MealLogRepository mealLogs,
-    required WeightRepository weights,
     required BurnLogRepository burns,
     required FileSharer sharer,
     required Future<Directory> Function() tempDir,
   }) : _mealLogs = mealLogs,
-       _weights = weights,
        _burns = burns,
        _sharer = sharer,
        _tempDir = tempDir;
 
   final MealLogRepository _mealLogs;
-  final WeightRepository _weights;
   final BurnLogRepository _burns;
   final FileSharer _sharer;
   final Future<Directory> Function() _tempDir;
 
   static const _files = [
     'macros_comidas.csv',
-    'macros_peso.csv',
     'macros_gasto.csv',
   ];
 
-  /// Exporta los tres CSV al directorio temporal y los comparte por el
+  /// Exporta los CSV al directorio temporal y los comparte por el
   /// [FileSharer]. Devuelve los nombres de los archivos generados.
   ///
   /// Lanza [ExportException] si algún repositorio falla o el compartir falla.
   Future<List<String>> exportAll() async {
     final List<MealEntry> meals;
-    final List<WeightEntry> weights;
     final List<BurnEntry> burns;
     try {
       meals = await _mealLogs.getAll();
-      weights = await _weights.getAll();
       burns = await _burns.getAll();
     } catch (e) {
       throw ExportException('No se pudieron cargar los datos: $e');
     }
 
     // Orden determinístico ASC en memoria por fecha (no confiar en el orden
-    // que devuelve cada repo; p.ej. los pesos vienen DESC).
+    // que devuelve cada repo).
     final sortedMeals = List.of(meals)
       ..sort((a, b) => a.loggedDate.compareTo(b.loggedDate));
-    final sortedWeights = List.of(weights)
-      ..sort((a, b) => a.loggedAt.compareTo(b.loggedAt));
     final sortedBurns = List.of(burns)
       ..sort((a, b) => a.loggedDate.compareTo(b.loggedDate));
 
     final mealsCsv = _buildMeals(sortedMeals);
-    final weightsCsv = _buildWeights(sortedWeights);
     final burnsCsv = _buildBurns(sortedBurns);
 
     final dir = await _tempDir();
     final paths = <String>[
       await _write(dir, _files[0], mealsCsv),
-      await _write(dir, _files[1], weightsCsv),
-      await _write(dir, _files[2], burnsCsv),
+      await _write(dir, _files[1], burnsCsv),
     ];
 
     try {
@@ -141,20 +129,9 @@ class ExportDataService {
     return buf.toString();
   }
 
-  String _buildWeights(List<WeightEntry> entries) {
-    final buf = StringBuffer('\uFEFF');
-    buf.writeln('Fecha;Peso (kg);Origen');
-    for (final e in entries) {
-      buf.writeln(
-        [_date(e.loggedAt), _num(e.weightKg), _escape(e.sourceLabel)].join(';'),
-      );
-    }
-    return buf.toString();
-  }
-
   String _buildBurns(List<BurnEntry> entries) {
     final buf = StringBuffer('\uFEFF');
-    buf.writeln('Fecha;Calorías gastadas (kcal);Origen');
+    buf.writeln('Fecha;Calorías activas (kcal);Origen');
     for (final e in entries) {
       buf.writeln(
         [

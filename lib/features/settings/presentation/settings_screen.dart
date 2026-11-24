@@ -65,6 +65,12 @@ class SettingsScreen extends ConsumerWidget {
         _SettingsSection(
           title: 'Datos',
           children: [
+            _SettingsTile(
+              icon: Icons.link_rounded,
+              title: 'Garmin',
+              subtitle: 'Calorías activas del día',
+              onTap: () => context.push('/garmin'),
+            ),
             const _ExportTile(),
           ],
         ),
@@ -143,7 +149,7 @@ class _ExportTileState extends ConsumerState<_ExportTile> {
       builder: (ctx) => AlertDialog(
         title: const Text('Exportar datos'),
         content: const Text(
-          'Se generarán 3 archivos CSV con tus datos: comidas, peso y gasto.',
+          'Se generarán 2 archivos CSV con tus datos: comidas y calorías activas.',
         ),
         actions: [
           TextButton(

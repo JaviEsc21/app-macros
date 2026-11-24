@@ -43,6 +43,7 @@ class ProfileRepository {
     double? heightCm,
     ActivityLevel? activityLevel,
     Goal? goal,
+    double? weightKg,
     double? targetWeightKg,
     double? bodyFatPct,
     bool clearBodyFatPct = false,
@@ -61,6 +62,7 @@ class ProfileRepository {
     if (heightCm != null) data['height_cm'] = heightCm;
     if (activityLevel != null) data['activity_level'] = activityLevel.name;
     if (goal != null) data['goal'] = goal.toDbValue();
+    if (weightKg != null) data['weight_kg'] = weightKg;
     if (targetWeightKg != null) data['target_weight_kg'] = targetWeightKg;
     if (clearBodyFatPct) {
       data['body_fat_pct'] = null;

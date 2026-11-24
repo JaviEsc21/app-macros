@@ -6,6 +6,8 @@ import '../../../core/models/day_diary.dart';
 import '../../../core/models/daily_targets.dart';
 import '../../../core/models/meal_entry.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../garmin/data/garmin_personal_api_service.dart';
+import '../../garmin/domain/garmin_providers.dart';
 import '../data/burn_log_repository.dart';
 import '../domain/burn_providers.dart';
 import '../domain/diary_providers.dart';
@@ -187,6 +189,8 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
     final visibleEntries = dayDiary.entries
         .where((e) => !_pendingDeletes.contains(e.id))
         .toList();
+    // El botón de sincronizar solo aparece con la clave de Garmin guardada.
+    final garminReady = ref.watch(garminStatusProvider).valueOrNull ?? false;
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 80),
@@ -210,6 +214,8 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
           onDeleteBurn: burnAsync.hasValue && burnAsync.value != null
               ? () => _deleteBurn(context)
               : null,
+          onSyncBurn: garminReady && !_syncingBurn ? _syncGarminBurn : null,
+          burnFromGarmin: burnAsync.valueOrNull?.source == 'garmin',
         ),
         const SizedBox(height: 16),
 
@@ -295,7 +301,32 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
     }
   }
 
-  /// Abre el diálogo para añadir/editar las calorías gastadas del día.
+  bool _syncingBurn = false;
+
+  /// Importa de Garmin las calorías activas de los últimos 7 días.
+  Future<void> _syncGarminBurn() async {
+    setState(() => _syncingBurn = true);
+    String message;
+    try {
+      final result = await ref
+          .read(garminPersonalApiServiceProvider)
+          .syncActiveCalories();
+      ref.invalidate(dailyBurnProvider);
+      message = result.failed > 0
+          ? 'Garmin: ${result.imported} días importados, '
+              '${result.failed} con error'
+          : 'Calorías activas actualizadas desde Garmin';
+    } on GarminPersonalApiException catch (e) {
+      message = e.message;
+    } catch (_) {
+      message = 'No se pudo sincronizar con Garmin';
+    }
+    if (!mounted) return;
+    setState(() => _syncingBurn = false);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// Abre el diálogo para añadir/editar las calorías activas del día.
   ///
   /// [burn] es `null` cuando aún no hay registro (alta) y un objeto cuando
   /// se edita (pre-carga el valor actual). Al guardar hace un upsert manual y
@@ -316,8 +347,9 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
             autofocus: true,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: const InputDecoration(
-              labelText: 'Calorías gastadas (kcal)',
+              labelText: 'Calorías activas (kcal)',
               hintText: 'p. ej. 450',
+              helperText: 'Solo actividad, sin el metabolismo basal',
             ),
             validator: _validateBurnField,
             onFieldSubmitted: (_) => _submitBurn(dialogContext, controller),
@@ -382,7 +414,7 @@ class _DiaryScreenState extends ConsumerState<DiaryScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Quitar actividad'),
-        content: const Text('¿Eliminar las calorías gastadas de este día?'),
+        content: const Text('¿Eliminar las calorías activas de este día?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -488,6 +520,8 @@ class DiarySummaryCard extends StatelessWidget {
     this.burnedKcal,
     this.onEditBurn,
     this.onDeleteBurn,
+    this.onSyncBurn,
+    this.burnFromGarmin = false,
   });
 
   final DayDiary dayDiary;
@@ -508,6 +542,12 @@ class DiarySummaryCard extends StatelessWidget {
   /// Elimina el gasto del día. `null` oculta el icono; además solo se muestra
   /// cuando hay un valor registrado ([burnedKcal] no-null).
   final VoidCallback? onDeleteBurn;
+
+  /// Sincroniza con Garmin. `null` oculta el icono (sin clave o sincronizando).
+  final VoidCallback? onSyncBurn;
+
+  /// `true` si el gasto del día viene de Garmin (se indica en la fila).
+  final bool burnFromGarmin;
 
   @override
   Widget build(BuildContext context) {
@@ -545,6 +585,8 @@ class DiarySummaryCard extends StatelessWidget {
                 burnedKcal: burnedKcal,
                 onEditBurn: onEditBurn,
                 onDeleteBurn: onDeleteBurn,
+                onSyncBurn: onSyncBurn,
+                fromGarmin: burnFromGarmin,
               ),
             ],
           ),
@@ -615,6 +657,8 @@ class DiarySummaryCard extends StatelessWidget {
               burnedKcal: burnedKcal,
               onEditBurn: onEditBurn,
               onDeleteBurn: onDeleteBurn,
+              onSyncBurn: onSyncBurn,
+              fromGarmin: burnFromGarmin,
             ),
             const SizedBox(height: 16),
 
@@ -662,9 +706,11 @@ class _BurnedRow extends StatelessWidget {
     required this.burnedKcal,
     required this.onEditBurn,
     required this.onDeleteBurn,
+    this.onSyncBurn,
+    this.fromGarmin = false,
   });
 
-  /// Calorías gastadas; `null` muestra el placeholder '…' (loading/error).
+  /// Calorías activas; `null` muestra el placeholder '…' (loading/error).
   final int? burnedKcal;
 
   /// Abre el diálogo añadir/editar del gasto. `null` oculta el icono.
@@ -674,6 +720,12 @@ class _BurnedRow extends StatelessWidget {
   /// valor registrado.
   final VoidCallback? onDeleteBurn;
 
+  /// Sincroniza con Garmin. `null` oculta el icono.
+  final VoidCallback? onSyncBurn;
+
+  /// Indica que el valor viene de Garmin.
+  final bool fromGarmin;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -681,12 +733,21 @@ class _BurnedRow extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Text(
-          'Calorías gastadas: ${burnedKcal ?? '…'} kcal',
+          'Calorías activas: ${burnedKcal ?? '…'} kcal'
+          '${fromGarmin && burnedKcal != null ? ' · Garmin' : ''}',
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
             fontWeight: FontWeight.w600,
           ),
         ),
+        if (onSyncBurn != null) ...[
+          const SizedBox(width: 4),
+          _BurnIconButton(
+            icon: Icons.sync_rounded,
+            tooltip: 'Sincronizar con Garmin',
+            onPressed: onSyncBurn,
+          ),
+        ],
         if (onEditBurn != null) ...[
           const SizedBox(width: 4),
           _BurnIconButton(

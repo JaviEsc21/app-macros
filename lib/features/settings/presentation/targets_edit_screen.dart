@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../../core/models/user_profile.dart';
 import '../../../core/services/mifflin_st_jeor.dart';
 import '../../diary/domain/diary_providers.dart';
-import '../../weight/domain/weight_providers.dart';
 import '../domain/profile_providers.dart';
 import '../domain/settings_edit_state.dart';
 import 'widgets/shared_form_widgets.dart';
@@ -69,7 +68,7 @@ class TargetsEditScreen extends ConsumerWidget {
         error: (_, _) =>
             const Center(child: Text('No se pudo cargar los objetivos')),
         data: (data) {
-          // `originalWeightKg` = peso cargado real (null si no hay registro).
+          // `originalWeightKg` = peso del perfil (null si no hay ninguno).
           return _TargetsForm(
             key: ValueKey(data.profile.id),
             profile: data.profile,
@@ -90,8 +89,8 @@ class _TargetsForm extends ConsumerWidget {
 
   final UserProfile profile;
 
-  /// Peso cargado originalmente (`null` si el usuario no tiene registro de
-  /// peso). Se usa para decidir si registrar un nuevo `weight_log`.
+  /// Peso del perfil (`null` si aún no se guardó ninguno). Se usa para no
+  /// persistir el default 70.0 si el usuario no tocó el campo.
   final double? originalWeightKg;
 
   @override
@@ -137,7 +136,7 @@ class _TargetsForm extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
-                'Sin registro de peso',
+                'Sin peso guardado: consúltalo en Garmin Connect',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -338,17 +337,10 @@ class _SaveTargetsButtonState extends ConsumerState<_SaveTargetsButton> {
   Future<void> _save(TargetsEditState state) async {
     setState(() => _saving = true);
     try {
-      // Solo registra un weight_log si el usuario editó el campo Y el valor
-      // final difiere del cargado (nunca un peso ficticio sin editar).
-      final weightChanged =
-          state.weightEdited && state.weightKg != widget.originalWeightKg;
-
-      // 1. Persistir nuevo peso si cambió (o no había registro).
-      if (weightChanged) {
-        await ref
-            .read(weightRepositoryProvider)
-            .addManual(state.weightKg, DateTime.now());
-      }
+      // 1. El peso se guarda en el perfil salvo que sea el default 70.0 sin
+      // editar (perfil sin peso y campo intacto).
+      final persistWeight =
+          state.weightEdited || widget.originalWeightKg != null;
 
       // 2. Recalcular (Katch-McArdle si hay % de grasa, si no Mifflin).
       final targets = MifflinStJeor.calculateAll(
@@ -367,6 +359,7 @@ class _SaveTargetsButtonState extends ConsumerState<_SaveTargetsButton> {
       await ref
           .read(profileRepositoryProvider)
           .update(
+            weightKg: persistWeight ? state.weightKg : null,
             heightCm: state.heightCm,
             activityLevel: state.activityLevel,
             goal: state.goal,
@@ -383,10 +376,6 @@ class _SaveTargetsButtonState extends ConsumerState<_SaveTargetsButton> {
       // 5. Invalidar providers.
       ref.invalidate(userProfileProvider);
       ref.invalidate(dailyTargetsProvider);
-      if (weightChanged) {
-        ref.invalidate(latestWeightProvider);
-        ref.invalidate(weightHistoryProvider);
-      }
 
       // 6. Feedback y cierre.
       if (!mounted) return;

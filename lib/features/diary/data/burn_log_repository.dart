@@ -105,6 +105,32 @@ class BurnLogRepository {
     }
   }
 
+  /// Registra (upsert) las calorías activas importadas de Garmin para [date].
+  /// Reemplaza el valor del día (también uno manual): Garmin es la fuente
+  /// medida. `garmin_summary_id` = 'daily-YYYY-MM-DD' (idempotente).
+  Future<void> upsertGarmin({
+    required int caloriesKcal,
+    required DateTime date,
+  }) async {
+    final userId = _supabase.auth.currentUser?.id;
+    if (userId == null) throw StateError('No autenticado');
+
+    final day = _dateOnly(date);
+    try {
+      await _supabase.from('burn_logs').upsert({
+        'user_id': userId,
+        'logged_date': day,
+        'calories_kcal': caloriesKcal,
+        'source': 'garmin',
+        'garmin_summary_id': 'daily-$day',
+      }, onConflict: 'user_id,logged_date');
+    } on PostgrestException {
+      throw const BurnRepoException('No se pudo guardar el gasto de Garmin');
+    } catch (_) {
+      throw const BurnRepoException('No se pudo guardar el gasto de Garmin');
+    }
+  }
+
   /// Elimina el registro de kcal gastadas para [date] (si existe).
   Future<void> deleteForDate(DateTime date) async {
     final userId = _supabase.auth.currentUser?.id;

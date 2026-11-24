@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/models/user_profile.dart';
-import '../../weight/domain/weight_providers.dart';
 import '../data/profile_repository.dart';
 
 /// Repositorio del perfil. Como `Provider`, admite `ProviderOverride` en
@@ -16,8 +15,8 @@ final userProfileProvider = FutureProvider<UserProfile?>((ref) {
   return ref.watch(profileRepositoryProvider).get();
 });
 
-/// Datos para la edición de "Objetivos": el perfil y el último peso registrado
-/// (`null` de peso si el usuario aún no ha registrado ningún pesaje).
+/// Datos para la edición de "Objetivos": el perfil y su peso actual
+/// (`null` si el usuario aún no ha guardado ningún peso).
 final targetsEditDataProvider =
     FutureProvider<({UserProfile profile, double? weightKg})>((ref) async {
   final profile = await ref.watch(userProfileProvider.future);
@@ -26,9 +25,5 @@ final targetsEditDataProvider =
     throw StateError('No se encontró el perfil');
   }
 
-  final latestWeight = await ref.watch(latestWeightProvider.future);
-  return (
-    profile: profile,
-    weightKg: latestWeight?.weightKg,
-  );
+  return (profile: profile, weightKg: profile.weightKg);
 });

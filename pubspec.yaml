@@ -55,7 +55,6 @@ dependencies:
   image: ^4.3.0                             # Preprocesado para ML Kit: orientación EXIF + crop + upscale
 
   # Fase 5: Garmin Health
-  fl_chart: ^1.2.0                          # Gráfica 30 días de peso (tarea 5.5)
   app_links: ^6.4.0                         # Deep link OAuth Garmin (tarea 5.4)
   flutter_secure_storage: ^9.2.0            # Tokens OAuth Garmin (tarea 5.4)
   url_launcher: ^6.3.0                      # Abre el navegador para OAuth Garmin (tarea 5.4)

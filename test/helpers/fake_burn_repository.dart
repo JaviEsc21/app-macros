@@ -75,6 +75,29 @@ class FakeBurnRepository implements BurnLogRepository {
     );
   }
 
+  /// Conteo de `upsertGarmin` invocados y último valor.
+  int garminUpsertCount = 0;
+  int? lastGarminKcal;
+
+  @override
+  Future<void> upsertGarmin({
+    required int caloriesKcal,
+    required DateTime date,
+  }) async {
+    garminUpsertCount++;
+    lastGarminKcal = caloriesKcal;
+    if (failWrite) {
+      throw const BurnRepoException('No se pudo guardar el gasto de Garmin');
+    }
+    burnsByDate[date] = BurnEntry(
+      id: 'burn-${burnsByDate.length + 1}',
+      userId: 'user-123',
+      loggedDate: date,
+      caloriesKcal: caloriesKcal,
+      source: 'garmin',
+    );
+  }
+
   @override
   Future<void> deleteForDate(DateTime date) async {
     deleteCount++;

@@ -67,7 +67,7 @@ class TargetsEditState {
       calorieAdjustmentPct ?? goal.defaultAdjustmentPct;
 
   /// `true` si el usuario editó manualmente el campo de peso. Evita persistir
-  /// un `weight_log` ficticio (70.0) cuando no hay registro previo.
+  /// un peso ficticio (70.0) cuando el perfil aún no tiene peso.
   final bool weightEdited;
   final bool dirty;
 

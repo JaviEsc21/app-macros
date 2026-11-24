@@ -17,6 +17,7 @@ import '../features/foods/presentation/food_edit_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
 import '../features/settings/presentation/profile_edit_screen.dart';
 import '../features/settings/presentation/targets_edit_screen.dart';
+import '../features/garmin/presentation/garmin_connect_screen.dart';
 import '../features/scanner/presentation/scanner_screen.dart';
 import '../features/scanner/presentation/food_preview_screen.dart';
 import '../features/scanner/domain/ocr_parsed_nutrition.dart';
@@ -211,7 +212,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const TargetsEditScreen(),
       ),
 
-      // ─── Garmin (oculto) ───
+      // ─── Garmin (calorías activas) ───
+      GoRoute(
+        path: '/garmin',
+        name: 'garmin',
+        builder: (context, state) => const GarminConnectScreen(),
+      ),
 
       // ─── Home Shell (con bottom nav) ───
       ShellRoute(

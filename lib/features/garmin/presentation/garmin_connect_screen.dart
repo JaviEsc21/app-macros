@@ -4,9 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/garmin_personal_api_service.dart';
 import '../domain/garmin_connection_state.dart';
 import '../domain/garmin_providers.dart';
-import '../../weight/domain/weight_providers.dart';
+import '../../diary/domain/burn_providers.dart';
 
-/// Configura la API Personal oficial y permite importar pesajes manualmente.
+/// Configura la API Personal oficial e importa las calorías activas del día.
 class GarminConnectScreen extends ConsumerStatefulWidget {
   const GarminConnectScreen({super.key});
 
@@ -78,10 +78,9 @@ class _GarminConnectScreenState extends ConsumerState<GarminConnectScreen> {
     try {
       final result = await ref
           .read(garminPersonalApiServiceProvider)
-          .syncWeight();
+          .syncActiveCalories();
       if (!mounted) return;
-      ref.invalidate(weightHistoryProvider);
-      ref.invalidate(latestWeightProvider);
+      ref.invalidate(dailyBurnProvider);
       setState(() {
         _message = _syncMessage(result);
         _messageIsError = result.failed > 0;
@@ -109,10 +108,10 @@ class _GarminConnectScreenState extends ConsumerState<GarminConnectScreen> {
     }
   }
 
-  String _syncMessage(GarminWeightSyncResult result) {
-    final parts = <String>['${result.imported} pesajes importados'];
+  String _syncMessage(GarminCaloriesSyncResult result) {
+    final parts = <String>['${result.imported} días importados'];
     if (result.skipped > 0) {
-      parts.add('${result.skipped} ignorados por datos incompletos');
+      parts.add('${result.skipped} sin datos en Garmin');
     }
     if (result.failed > 0) {
       parts.add('${result.failed} no se pudieron guardar');
@@ -186,7 +185,7 @@ class _GarminConnectScreenState extends ConsumerState<GarminConnectScreen> {
                   ),
                   const SizedBox(height: 12),
                   const Text(
-                    'Esta app usa la API Personal oficial de Garmin para leer tus propios pesajes. La clave se guarda únicamente en el almacenamiento seguro de este teléfono.',
+                    'Esta app usa la API Personal oficial de Garmin para leer tus calorías activas de cada día y compararlas con lo que comes en el diario. La clave se guarda únicamente en el almacenamiento seguro de este teléfono.',
                   ),
                 ],
               ),
@@ -230,7 +229,7 @@ class _GarminConnectScreenState extends ConsumerState<GarminConnectScreen> {
             FilledButton.icon(
               onPressed: _busy ? null : _sync,
               icon: const Icon(Icons.sync),
-              label: const Text('Sincronizar peso'),
+              label: const Text('Sincronizar calorías'),
             ),
             const SizedBox(height: 10),
             OutlinedButton.icon(
@@ -256,7 +255,7 @@ class _GarminConnectScreenState extends ConsumerState<GarminConnectScreen> {
           ],
           const SizedBox(height: 24),
           Text(
-            'La sincronización consulta hasta 52 semanas de historial. Los pesajes importados no se duplican al repetirla.',
+            'Se importan las calorías activas de los últimos 7 días (sin el metabolismo basal, que ya está en tu meta). Repetir la sincronización actualiza los valores sin duplicarlos y reemplaza lo que hayas anotado a mano esos días.',
             style: theme.textTheme.bodySmall?.copyWith(color: theme.hintColor),
           ),
         ],

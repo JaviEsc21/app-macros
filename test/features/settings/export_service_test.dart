@@ -3,27 +3,23 @@ import 'dart:io';
 import 'package:app_macros/core/models/burn_entry.dart';
 import 'package:app_macros/core/models/food.dart';
 import 'package:app_macros/core/models/meal_entry.dart';
-import 'package:app_macros/core/models/weight_entry.dart';
 import 'package:app_macros/features/settings/data/export_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/fake_burn_repository.dart';
 import '../../helpers/fake_file_sharer.dart';
 import '../../helpers/fake_meal_log_repository.dart';
-import '../../helpers/fake_weight_repository.dart';
 
 /// Exportación a CSV: formato es_MX (separador `;`, coma decimal, fechas
 /// YYYY-MM-DD, BOM), orden ASC, escaping, archivos y compartir, y errores.
 void main() {
   late FakeMealLogRepository mealRepo;
-  late FakeWeightRepository weightRepo;
   late FakeBurnRepository burnRepo;
   late FakeFileSharer sharer;
   late Directory tempDir;
 
   setUp(() {
     mealRepo = FakeMealLogRepository();
-    weightRepo = FakeWeightRepository();
     burnRepo = FakeBurnRepository();
     sharer = FakeFileSharer();
     tempDir = fakeExportTempDir();
@@ -42,7 +38,6 @@ void main() {
 
   ExportDataService buildService() => ExportDataService(
         mealLogs: mealRepo,
-        weights: weightRepo,
         burns: burnRepo,
         sharer: sharer,
         tempDir: () async => tempDir,
@@ -63,7 +58,7 @@ void main() {
             b[2] == 0xBF;
       });
 
-  test('exporta 3 archivos con encabezados exactos, separador ";" y BOM',
+  test('exporta 2 archivos con encabezados exactos, separador ";" y BOM',
       () async {
     mealRepo.allEntries = [
       MealEntry(
@@ -79,14 +74,6 @@ void main() {
         food: Food(id: 'f1', name: 'Avena', source: FoodSource.user, caloriesKcal: 165),
       ),
     ];
-    weightRepo.entries = [
-      WeightEntry(
-        id: 'w1',
-        weightKg: 70.5,
-        source: 'manual',
-        loggedAt: DateTime(2026, 8, 2, 8, 0),
-      ),
-    ];
     burnRepo.allBurns = [
       BurnEntry(
         id: 'b1',
@@ -99,9 +86,9 @@ void main() {
 
     final names = await buildService().exportAll();
 
-    expect(names, ['macros_comidas.csv', 'macros_peso.csv', 'macros_gasto.csv']);
+    expect(names, ['macros_comidas.csv', 'macros_gasto.csv']);
     expect(sharer.shareCount, 1);
-    expect(sharer.lastSharedPaths, hasLength(3));
+    expect(sharer.lastSharedPaths, hasLength(2));
     expect(sharer.lastSubject, 'Datos de macros');
 
     // Comidas.
@@ -113,16 +100,10 @@ void main() {
     );
     expect(meals, contains('2026-08-01;Desayuno;Avena;100;165;40;30;10'));
 
-    // Peso.
-    final peso = readFile('macros_peso.csv');
-    expect(readBytes('macros_peso.csv'), bomAtStart());
-    expect(peso.split('\n').first, 'Fecha;Peso (kg);Origen');
-    expect(peso, contains('2026-08-02;70,5;Manual'));
-
     // Gasto.
     final gasto = readFile('macros_gasto.csv');
     expect(readBytes('macros_gasto.csv'), bomAtStart());
-    expect(gasto.split('\n').first, 'Fecha;Calorías gastadas (kcal);Origen');
+    expect(gasto.split('\n').first, 'Fecha;Calorías activas (kcal);Origen');
     expect(gasto, contains('2026-08-03;400;Manual'));
   });
 
@@ -132,10 +113,6 @@ void main() {
       _meal('m3', MealType.dinner, DateTime(2026, 8, 5), 'Cena'),
       _meal('m1', MealType.breakfast, DateTime(2026, 8, 1), 'Avena'),
       _meal('m2', MealType.lunch, DateTime(2026, 8, 3), 'Comida'),
-    ];
-    weightRepo.entries = [
-      WeightEntry(id: 'w2', weightKg: 71, source: 'manual', loggedAt: DateTime(2026, 8, 3)),
-      WeightEntry(id: 'w1', weightKg: 70, source: 'manual', loggedAt: DateTime(2026, 8, 1)),
     ];
     burnRepo.allBurns = [
       BurnEntry(id: 'b2', userId: 'u', loggedDate: DateTime(2026, 8, 4), caloriesKcal: 300, source: 'manual'),
@@ -149,10 +126,6 @@ void main() {
     expect(mealsLines[2], contains('2026-08-03'));
     expect(mealsLines[3], contains('2026-08-05'));
 
-    final pesoLines = readFile('macros_peso.csv').split('\n').where((l) => l.isNotEmpty).toList();
-    expect(pesoLines[1], contains('2026-08-01;70'));
-    expect(pesoLines[2], contains('2026-08-03;71'));
-
     final gastoLines = readFile('macros_gasto.csv').split('\n').where((l) => l.isNotEmpty).toList();
     expect(gastoLines[1], startsWith('2026-08-02'));
     expect(gastoLines[2], startsWith('2026-08-04'));
@@ -164,17 +137,11 @@ void main() {
       _meal('m1', MealType.breakfast, DateTime(2026, 8, 1),
           'Pollo; "frito"\ncon queso', quantityG: 150.5, kcal: 300),
     ];
-    // weight 70.5 -> 70,5 (coma decimal).
-    weightRepo.entries = [
-      WeightEntry(id: 'w1', weightKg: 70.5, source: 'garmin', loggedAt: DateTime(2026, 8, 2)),
-    ];
 
     await buildService().exportAll();
 
     final meals = readFile('macros_comidas.csv');
     expect(meals, contains('Desayuno;"Pollo; ""frito""\ncon queso";150,5;300'));
-    final peso = readFile('macros_peso.csv');
-    expect(peso, contains('2026-08-02;70,5;Garmin'));
   });
 
   test('fechas siempre YYYY-MM-DD', () async {
@@ -201,11 +168,11 @@ void main() {
 
   test('repos vacíos → export exitoso con solo encabezados (sin error)',
       () async {
-    // Los tres repos sin datos: el export NO debe lanzar ni producir filas.
+    // Los repos sin datos: el export NO debe lanzar ni producir filas.
     await buildService().exportAll();
 
     expect(sharer.shareCount, 1);
-    expect(sharer.lastSharedPaths, hasLength(3));
+    expect(sharer.lastSharedPaths, hasLength(2));
 
     final mealsLines = readFile('macros_comidas.csv')
         .split('\n')
@@ -213,17 +180,11 @@ void main() {
         .toList();
     expect(mealsLines, ['Fecha;Comida;Nombre;Cantidad;Calorías;Proteína (g);Carbohidratos (g);Grasa (g)']);
 
-    final pesoLines = readFile('macros_peso.csv')
-        .split('\n')
-        .where((l) => l.isNotEmpty)
-        .toList();
-    expect(pesoLines, ['Fecha;Peso (kg);Origen']);
-
     final gastoLines = readFile('macros_gasto.csv')
         .split('\n')
         .where((l) => l.isNotEmpty)
         .toList();
-    expect(gastoLines, ['Fecha;Calorías gastadas (kcal);Origen']);
+    expect(gastoLines, ['Fecha;Calorías activas (kcal);Origen']);
   });
 
   test('sanea inyección de fórmulas CSV (nombre que empieza con =)', () async {

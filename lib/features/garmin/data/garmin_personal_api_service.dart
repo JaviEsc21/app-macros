@@ -1,22 +1,26 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../weight/data/weight_repository.dart';
+import '../../diary/data/burn_log_repository.dart';
 
-/// Cliente de la API Personal oficial de Garmin. La clave y los tokens se
-/// mantienen en el almacenamiento seguro del dispositivo; nunca se envían a
-/// Supabase.
+/// Cliente de la API Personal oficial de Garmin. Importa las **calorías
+/// activas** de cada día (resumen diario) a `burn_logs` para compararlas con
+/// las calorías ingeridas en el diario.
+///
+/// La clave y los tokens se mantienen en el almacenamiento seguro del
+/// dispositivo; nunca se envían a Supabase.
 class GarminPersonalApiService {
   GarminPersonalApiService({
     required SupabaseClient supabase,
-    required WeightRepository weightRepository,
+    required BurnLogRepository burnRepository,
     FlutterSecureStorage? storage,
     http.Client? httpClient,
   }) : _supabase = supabase,
-       _weightRepository = weightRepository,
+       _burnRepository = burnRepository,
        _storage = storage ?? const FlutterSecureStorage(),
        _http = httpClient ?? http.Client();
 
@@ -27,8 +31,11 @@ class GarminPersonalApiService {
     'personal-api/personal-api-key/token',
   );
 
+  /// Días que se sincronizan por defecto (hoy incluido).
+  static const defaultSyncDays = 7;
+
   final SupabaseClient _supabase;
-  final WeightRepository _weightRepository;
+  final BurnLogRepository _burnRepository;
   final FlutterSecureStorage _storage;
   final http.Client _http;
 
@@ -50,11 +57,14 @@ class GarminPersonalApiService {
 
   Future<void> disconnect() => _storage.delete(key: _apiKeyStorageKey);
 
-  /// Importa los pesajes del último año (máximo documentado por Garmin) y
-  /// devuelve el número de lecturas recibidas.
-  Future<GarminWeightSyncResult> syncWeight({DateTime? today}) async {
-    final userId = _supabase.auth.currentUser?.id;
-    if (userId == null) {
+  /// Importa las calorías activas de los últimos [days] días (hoy incluido)
+  /// a `burn_logs` con fuente `garmin`. El valor de Garmin reemplaza al que
+  /// hubiera ese día (también uno manual). Los días sin dato se omiten.
+  Future<GarminCaloriesSyncResult> syncActiveCalories({
+    int days = defaultSyncDays,
+    DateTime? today,
+  }) async {
+    if (_supabase.auth.currentUser?.id == null) {
       throw const GarminPersonalApiException(
         'Inicia sesión antes de sincronizar.',
       );
@@ -68,57 +78,69 @@ class GarminPersonalApiService {
     }
 
     final accessToken = await _obtainAccessToken(apiKey);
+    final ref = today ?? DateTime.now();
+    final end = DateTime(ref.year, ref.month, ref.day);
 
-    final referenceDate = today ?? DateTime.now();
-    final end = _dateOnly(referenceDate);
-    // El endpoint de pesos limita las consultas a 52 semanas.
-    final start = _dateOnly(referenceDate.subtract(const Duration(days: 363)));
-    final uri = _apiBase.replace(
-      path: '/weight-service/weight/range/$start/$end',
-      queryParameters: const {'includeAll': 'true'},
-    );
-    final response = await _send(
-      uri,
-      headers: {'Authorization': 'Bearer $accessToken'},
-    );
-    final decoded = _decode(response);
-    final records = _weightRecords(decoded);
-    if (records.isNotEmpty) {
-      final r = records.first;
-      // ignore: avoid_print
-      print('GARMIN_KEYS:${r.keys.join('|')}');
-      // ignore: avoid_print
-      print('GARMIN_SAMPLE:${jsonEncode(r)}');
-    } else {
-      // ignore: avoid_print
-      print('GARMIN_NO_RECORDS_TYPE:${decoded.runtimeType} BODY:${jsonEncode(decoded)}');
-    }
     var imported = 0;
     var skipped = 0;
     var failed = 0;
-    for (final record in records) {
-      final parsed = _parseWeight(record);
-      if (parsed == null) {
+    for (var i = days - 1; i >= 0; i--) {
+      final day = DateTime(end.year, end.month, end.day - i);
+      final uri = _apiBase.replace(
+        path: '/usersummary-service/usersummary/daily',
+        queryParameters: {'calendarDate': dateOnly(day)},
+      );
+      final response = await _send(
+        uri,
+        headers: {'Authorization': 'Bearer $accessToken'},
+      );
+      final kcal = parseActiveKilocalories(_decode(response));
+      if (kcal == null) {
         skipped++;
         continue;
       }
       try {
-        await _weightRepository.upsertGarminWeight(
-          weightKg: parsed.weightKg,
-          loggedAt: parsed.loggedAt,
-          summaryId: parsed.summaryId,
-        );
+        await _burnRepository.upsertGarmin(caloriesKcal: kcal, date: day);
         imported++;
       } catch (_) {
-        // Sigue con los demás pesajes; el resumen informa los fallos parciales.
+        // Sigue con los demás días; el resumen informa los fallos parciales.
         failed++;
       }
     }
-    return GarminWeightSyncResult(
+    return GarminCaloriesSyncResult(
       imported: imported,
       skipped: skipped,
       failed: failed,
     );
+  }
+
+  /// Extrae las calorías activas de un resumen diario de Garmin.
+  ///
+  /// El resumen trae `totalKilocalories` (incluye el metabolismo basal),
+  /// `bmrKilocalories` y `activeKilocalories`. Se usa SOLO la parte activa: el
+  /// metabolismo basal ya está dentro de la meta diaria (BMR × 1.2), así que
+  /// sumar el total lo contaría dos veces. Devuelve `null` si no hay dato.
+  @visibleForTesting
+  static int? parseActiveKilocalories(dynamic payload) {
+    if (payload is List && payload.isNotEmpty) {
+      return parseActiveKilocalories(payload.first);
+    }
+    if (payload is! Map) return null;
+    final map = Map<String, dynamic>.from(payload);
+
+    num? active = map['activeKilocalories'] as num?;
+    if (active == null) {
+      final total = map['totalKilocalories'] as num?;
+      final bmr = map['bmrKilocalories'] as num?;
+      if (total != null && bmr != null) active = total - bmr;
+    }
+    if (active == null) {
+      debugPrint('[garmin] resumen sin calorías activas: ${map.keys.join('|')}');
+      return null;
+    }
+    final kcal = active.round();
+    if (kcal < 0 || kcal > 10000) return null; // CHECK de burn_logs
+    return kcal;
   }
 
   Future<String> _obtainAccessToken(String apiKey) async {
@@ -180,235 +202,16 @@ class GarminPersonalApiService {
     }
   }
 
-  List<Map<String, dynamic>> _weightRecords(dynamic payload) {
-    if (payload is List) {
-      // Puede ser una lista de resúmenes diarios o directamente una lista de pesajes
-      if (payload.isEmpty) return const [];
-      final first = payload.first;
-      if (first is Map<String, dynamic>) {
-        // Si es lista de resúmenes diarios con allWeightMetrics
-        final all = <Map<String, dynamic>>[];
-        for (final item in payload) {
-          if (item is Map<String, dynamic>) {
-            if (item['allWeightMetrics'] is List) {
-              all.addAll(
-                (item['allWeightMetrics'] as List)
-                    .whereType<Map>()
-                    .map((row) => Map<String, dynamic>.from(row))
-                    .where((row) => row.isNotEmpty),
-              );
-              continue;
-            }
-            if (item['latestWeight'] is Map) {
-              final latest =
-                  Map<String, dynamic>.from(item['latestWeight'] as Map);
-              if (latest.isNotEmpty) all.add(latest);
-              continue;
-            }
-            // Si ya parece un registro de peso
-            if (item.containsKey('weight') ||
-                item.containsKey('weightInGrams')) {
-              all.add(Map<String, dynamic>.from(item));
-            }
-          }
-        }
-        if (all.isNotEmpty) {
-          return all;
-        }
-      }
-      return payload
-          .whereType<Map>()
-          .map((row) => Map<String, dynamic>.from(row))
-          .where((row) => row.isNotEmpty)
-          .toList();
-    }
-    if (payload is Map<String, dynamic>) {
-      // Formato resumen diario de Garmin Personal API
-      if (payload['allWeightMetrics'] is List &&
-          (payload['allWeightMetrics'] as List).isNotEmpty) {
-        final list = payload['allWeightMetrics'] as List;
-        final extracted = list
-            .whereType<Map>()
-            .map((row) => Map<String, dynamic>.from(row))
-            .where((row) => row.isNotEmpty)
-            .toList();
-        if (extracted.isNotEmpty) return extracted;
-      }
-      if (payload['latestWeight'] is Map) {
-        final latest = Map<String, dynamic>.from(payload['latestWeight'] as Map);
-        if (latest.isNotEmpty) {
-          // Si hay allWeightMetrics lo preferimos, si no al menos latestWeight
-          if (payload['allWeightMetrics'] == null) return [latest];
-        }
-      }
-
-      const keys = [
-        'dateWeightList',
-        'weightList',
-        'weighIns',
-        'dailyWeightSummaries',
-        'dailyWeights',
-        'weightSummaries',
-        'weights',
-        'weightData',
-        'measurements',
-        'items',
-        'results',
-        'data',
-      ];
-      for (final key in keys) {
-        final value = payload[key];
-        if (value is List && value.isNotEmpty) {
-          final extracted = value
-              .whereType<Map>()
-              .map((row) => Map<String, dynamic>.from(row))
-              .where((row) => row.isNotEmpty)
-              .toList();
-          if (extracted.isNotEmpty) {
-            return extracted;
-          }
-        }
-      }
-      // Buscar cualquier lista de mapas que parezca contener pesajes
-      for (final value in payload.values) {
-        if (value is List && value.isNotEmpty && value.first is Map) {
-          final first = Map<String, dynamic>.from(value.first as Map);
-          if (first.containsKey('weight') ||
-              first.containsKey('weightInGrams') ||
-              first.containsKey('value') ||
-              first.containsKey('mass') ||
-              first.containsKey('calendarDate') ||
-              first.containsKey('timestampGMT') ||
-              first.containsKey('timestamp') ||
-              first.containsKey('date') ||
-              first.containsKey('weightPk') ||
-              first.containsKey('samplePk')) {
-            final extracted = value
-                .whereType<Map>()
-                .map((row) => Map<String, dynamic>.from(row))
-                .where((row) => row.isNotEmpty)
-                .toList();
-            if (extracted.isNotEmpty) {
-              return extracted;
-            }
-          }
-        }
-        if (value is Map<String, dynamic>) {
-          // Recursivo superficial para casos anidados
-          final nested = _weightRecords(value);
-          if (nested.isNotEmpty) {
-            return nested;
-          }
-        }
-      }
-    }
-    if (payload == null) return const [];
-    throw const GarminPersonalApiException(
-      'Garmin devolvió un formato de pesajes inesperado; no se guardó ningún dato.',
-    );
-  }
-
-  _GarminWeight? _parseWeight(Map<String, dynamic> row) {
-    // Buscar peso en cualquier nivel
-    num? rawWeight;
-    final candidates = ['weight', 'weightInGrams', 'value', 'mass', 'weightKg', 'gramWeight'];
-    for (final key in candidates) {
-      final v = row[key];
-      if (v is num) {
-        rawWeight = v;
-        break;
-      }
-    }
-    if (rawWeight == null) {
-      // Buscar recursivamente en mapas anidados
-      void search(Map<String, dynamic> map) {
-        if (rawWeight != null) return;
-        for (final entry in map.entries) {
-          final v = entry.value;
-          if (v is num && candidates.contains(entry.key)) {
-            rawWeight = v;
-            return;
-          }
-          if (v is Map<String, dynamic>) {
-            search(v);
-          }
-          if (v is List && v.isNotEmpty && v.first is Map<String, dynamic>) {
-            search(v.first as Map<String, dynamic>);
-          }
-        }
-      }
-      search(row);
-    }
-    if (rawWeight == null) return null;
-
-    double kg;
-    final val = rawWeight!.toDouble();
-    if (val > 1000) {
-      kg = val / 1000;
-    } else if (val > 20 && val < 300) {
-      kg = val;
-    } else {
-      // Intentar convertir como gramos por defecto para la API Personal
-      kg = val / 1000;
-    }
-    if (kg < 20 || kg > 300) return null;
-
-    // Buscar fecha/hora
-    String? timestampStr;
-    DateTime? resolvedDate;
-    final tsKeys = ['timestampGMT', 'startTimeGMT', 'endTimeGMT', 'timestamp', 'timeStamp', 'dateTime', 'sampleTime', 'measurementTime'];
-    for (final key in tsKeys) {
-      final v = row[key];
-      if (v is String && v.isNotEmpty) {
-        timestampStr = v;
-        resolvedDate = DateTime.tryParse(v);
-        if (resolvedDate != null) break;
-      }
-      if (v is int) {
-        // Unix timestamp (segundos o ms)
-        try {
-          if (v > 1000000000000) {
-            resolvedDate = DateTime.fromMillisecondsSinceEpoch(v);
-          } else {
-            resolvedDate = DateTime.fromMillisecondsSinceEpoch(v * 1000);
-          }
-          timestampStr = resolvedDate.toIso8601String();
-          break;
-        } catch (_) {}
-      }
-    }
-    if (resolvedDate == null) {
-      final calDate = row['calendarDate'] ?? row['date'] ?? row['day'];
-      if (calDate is String && calDate.isNotEmpty) {
-        resolvedDate = DateTime.tryParse('${calDate}T12:00:00Z') ??
-            DateTime.tryParse(calDate) ??
-            DateTime.tryParse('${calDate.replaceAll('/', '-')}T12:00:00Z');
-      }
-    }
-    if (resolvedDate == null) {
-      // Último recurso: usar hoy
-      resolvedDate = DateTime.now().toUtc();
-    }
-
-    final weightPk = row['weightPk'] ?? row['samplePk'] ?? row['id'] ?? row['measurementId'];
-    final stableId = weightPk != null && weightPk.toString().isNotEmpty
-        ? weightPk.toString()
-        : timestampStr != null && timestampStr.isNotEmpty
-        ? timestampStr
-        : '${_dateOnly(resolvedDate)}-${kg.toStringAsFixed(3)}';
-    return _GarminWeight(kg, resolvedDate.toUtc(), 'personal-$stableId');
-  }
-
-  String _dateOnly(DateTime date) {
-    final d = date.toUtc();
-    return '${d.year.toString().padLeft(4, '0')}-'
-        '${d.month.toString().padLeft(2, '0')}-'
-        '${d.day.toString().padLeft(2, '0')}';
-  }
+  /// Fecha calendario local 'YYYY-MM-DD' (Garmin usa el día local).
+  @visibleForTesting
+  static String dateOnly(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
 }
 
-class GarminWeightSyncResult {
-  const GarminWeightSyncResult({
+class GarminCaloriesSyncResult {
+  const GarminCaloriesSyncResult({
     required this.imported,
     required this.skipped,
     required this.failed,
@@ -417,13 +220,6 @@ class GarminWeightSyncResult {
   final int imported;
   final int skipped;
   final int failed;
-}
-
-class _GarminWeight {
-  const _GarminWeight(this.weightKg, this.loggedAt, this.summaryId);
-  final double weightKg;
-  final DateTime loggedAt;
-  final String summaryId;
 }
 
 class GarminPersonalApiException implements Exception {

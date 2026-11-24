@@ -1,21 +1,17 @@
 import 'package:app_macros/core/models/user_profile.dart';
-import 'package:app_macros/core/models/weight_entry.dart';
 import 'package:app_macros/features/diary/domain/diary_providers.dart';
 import 'package:app_macros/features/settings/domain/profile_providers.dart';
 import 'package:app_macros/features/settings/presentation/targets_edit_screen.dart';
-import 'package:app_macros/features/weight/domain/weight_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/fake_meal_log_repository.dart';
 import '../../helpers/fake_profile_repository.dart';
-import '../../helpers/fake_weight_repository.dart';
 
 /// Pantalla "Objetivos" (widget) con repos fakes inyectados.
 void main() {
   late FakeProfileRepository profileRepo;
-  late FakeWeightRepository weightRepo;
   late FakeMealLogRepository mealRepo;
 
   UserProfile profile() => UserProfile(
@@ -34,7 +30,6 @@ void main() {
     return ProviderScope(
       overrides: [
         profileRepositoryProvider.overrideWithValue(profileRepo),
-        weightRepositoryProvider.overrideWithValue(weightRepo),
         mealLogRepositoryProvider.overrideWithValue(mealRepo),
       ],
       child: const MaterialApp(home: TargetsEditScreen()),
@@ -43,21 +38,13 @@ void main() {
 
   setUp(() {
     profileRepo = FakeProfileRepository();
-    weightRepo = FakeWeightRepository();
     mealRepo = FakeMealLogRepository();
   });
 
   testWidgets('muestra los campos de peso y altura cargados', (tester) async {
     _setTallViewport(tester);
     profileRepo.profile = profile();
-    weightRepo.entries = [
-      WeightEntry(
-        id: 'w-1',
-        weightKg: 70.5,
-        source: 'manual',
-        loggedAt: DateTime(2026, 8, 1),
-      ),
-    ];
+    profileRepo.profile = profileRepo.profile!.copyWith(weightKg: 70.5);
 
     await tester.pumpWidget(buildScreen());
     await tester.pumpAndSettle();
@@ -76,21 +63,14 @@ void main() {
     await tester.pumpWidget(buildScreen());
     await tester.pumpAndSettle();
 
-    expect(find.text('Sin registro de peso'), findsOneWidget);
+    expect(find.text('Sin peso guardado: consúltalo en Garmin Connect'), findsOneWidget);
     expect(find.text('70.0'), findsOneWidget);
   });
 
   testWidgets('guardar recalcula, persiste y muestra SnackBar', (tester) async {
     _setTallViewport(tester);
     profileRepo.profile = profile();
-    weightRepo.entries = [
-      WeightEntry(
-        id: 'w-1',
-        weightKg: 70.5, // original
-        source: 'manual',
-        loggedAt: DateTime(2026, 8, 1),
-      ),
-    ];
+    profileRepo.profile = profileRepo.profile!.copyWith(weightKg: 70.5);
 
     await tester.pumpWidget(buildScreen());
     await tester.pumpAndSettle();
@@ -111,20 +91,19 @@ void main() {
     expect(profileRepo.lastActivityLevel, ActivityLevel.moderate);
     expect(profileRepo.lastGoal, Goal.recomp);
 
-    // Con registro previo y sin editar el peso: no se registra otro weight_log.
-    expect(weightRepo.addManualCount, 0);
+    // El peso del perfil se conserva al guardar.
+    expect(profileRepo.lastWeightKg, 70.5);
 
     expect(find.text('Objetivos actualizados'), findsOneWidget);
   });
 
-  testWidgets('sin registro de peso y sin editar: NO registra weight_log', (
+  testWidgets('sin peso en el perfil y sin editar: NO guarda el 70 ficticio', (
     tester,
   ) async {
     _setTallViewport(tester);
     profileRepo.profile = profile();
     // Sin registro previo (default 70.0 ≠ null de carga) pero el usuario NO
     // toca el campo de peso → no debe persistir un peso ficticio.
-    weightRepo.entries = [];
 
     await tester.pumpWidget(buildScreen());
     await tester.pumpAndSettle();
@@ -132,16 +111,15 @@ void main() {
     await tester.tap(find.text('Guardar'));
     await tester.pumpAndSettle();
 
-    expect(weightRepo.addManualCount, 0);
+    expect(profileRepo.lastWeightKg, isNull);
     expect(find.text('Objetivos actualizados'), findsOneWidget);
   });
 
-  testWidgets('sin registro y el usuario edita el peso: registra el editado', (
+  testWidgets('sin peso y el usuario lo edita: guarda el editado en el perfil', (
     tester,
   ) async {
     _setTallViewport(tester);
     profileRepo.profile = profile();
-    weightRepo.entries = [];
 
     await tester.pumpWidget(buildScreen());
     await tester.pumpAndSettle();
@@ -153,8 +131,7 @@ void main() {
     await tester.tap(find.text('Guardar'));
     await tester.pumpAndSettle();
 
-    expect(weightRepo.addManualCount, 1);
-    expect(weightRepo.lastAddedWeightKg, 75.0);
+    expect(profileRepo.lastWeightKg, 75.0);
     expect(find.text('Objetivos actualizados'), findsOneWidget);
   });
 
@@ -164,14 +141,7 @@ void main() {
       _setTallViewport(tester);
       // `target_weight_kg` viene en el perfil → campo prellenado (60.0).
       profileRepo.profile = profile().copyWith(targetWeightKg: 60.0);
-      weightRepo.entries = [
-        WeightEntry(
-          id: 'w-1',
-          weightKg: 70.5,
-          source: 'manual',
-          loggedAt: DateTime(2026, 8, 1),
-        ),
-      ];
+      profileRepo.profile = profileRepo.profile!.copyWith(weightKg: 70.5);
 
       await tester.pumpWidget(buildScreen());
       await tester.pumpAndSettle();
@@ -198,14 +168,7 @@ void main() {
   ) async {
     _setTallViewport(tester);
     profileRepo.profile = profile();
-    weightRepo.entries = [
-      WeightEntry(
-        id: 'w-1',
-        weightKg: 70.5,
-        source: 'manual',
-        loggedAt: DateTime(2026, 8, 1),
-      ),
-    ];
+    profileRepo.profile = profileRepo.profile!.copyWith(weightKg: 70.5);
 
     await tester.pumpWidget(buildScreen());
     await tester.pumpAndSettle();
@@ -231,14 +194,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     profileRepo.profile = profile();
-    weightRepo.entries = [
-      WeightEntry(
-        id: 'w-1',
-        weightKg: 70.5,
-        source: 'manual',
-        loggedAt: DateTime(2026, 8, 1),
-      ),
-    ];
+    profileRepo.profile = profileRepo.profile!.copyWith(weightKg: 70.5);
 
     await tester.pumpWidget(buildScreen());
     await tester.pumpAndSettle();
@@ -249,14 +205,7 @@ void main() {
   testWidgets('error al guardar muestra "No se pudo guardar"', (tester) async {
     _setTallViewport(tester);
     profileRepo.profile = profile();
-    weightRepo.entries = [
-      WeightEntry(
-        id: 'w-1',
-        weightKg: 70.5,
-        source: 'manual',
-        loggedAt: DateTime(2026, 8, 1),
-      ),
-    ];
+    profileRepo.profile = profileRepo.profile!.copyWith(weightKg: 70.5);
     profileRepo.failUpdate = true;
 
     await tester.pumpWidget(buildScreen());
@@ -273,14 +222,7 @@ void main() {
   ) async {
     _setTallViewport(tester);
     profileRepo.profile = profile();
-    weightRepo.entries = [
-      WeightEntry(
-        id: 'w-1',
-        weightKg: 70.5,
-        source: 'manual',
-        loggedAt: DateTime(2026, 8, 1),
-      ),
-    ];
+    profileRepo.profile = profileRepo.profile!.copyWith(weightKg: 70.5);
     mealRepo.failUpdateTargets = true;
 
     await tester.pumpWidget(buildScreen());
@@ -292,19 +234,13 @@ void main() {
     expect(find.text('No se pudo guardar'), findsOneWidget);
   });
 
-  WeightEntry weight70() => WeightEntry(
-        id: 'w-70',
-        weightKg: 70.0,
-        source: 'manual',
-        loggedAt: DateTime(2026, 8, 1),
-      );
 
   testWidgets('sin % de grasa: Mifflin y g/kg sobre peso total', (
     tester,
   ) async {
     _setTallViewport(tester);
     profileRepo.profile = profile();
-    weightRepo.entries = [weight70()];
+    profileRepo.profile = profileRepo.profile!.copyWith(weightKg: 70.0);
 
     await tester.pumpWidget(buildScreen());
     await tester.pumpAndSettle();
@@ -318,7 +254,7 @@ void main() {
   ) async {
     _setTallViewport(tester);
     profileRepo.profile = profile().copyWith(bodyFatPct: 30);
-    weightRepo.entries = [weight70()];
+    profileRepo.profile = profileRepo.profile!.copyWith(weightKg: 70.0);
 
     await tester.pumpWidget(buildScreen());
     await tester.pumpAndSettle();
@@ -343,7 +279,7 @@ void main() {
   ) async {
     _setTallViewport(tester);
     profileRepo.profile = profile();
-    weightRepo.entries = [weight70()];
+    profileRepo.profile = profileRepo.profile!.copyWith(weightKg: 70.0);
 
     await tester.pumpWidget(buildScreen());
     await tester.pumpAndSettle();
@@ -363,7 +299,7 @@ void main() {
   ) async {
     _setTallViewport(tester);
     profileRepo.profile = profile().copyWith(calorieAdjustmentPct: -5);
-    weightRepo.entries = [weight70()];
+    profileRepo.profile = profileRepo.profile!.copyWith(weightKg: 70.0);
 
     await tester.pumpWidget(buildScreen());
     await tester.pumpAndSettle();

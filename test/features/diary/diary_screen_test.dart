@@ -5,11 +5,14 @@ import 'package:app_macros/core/models/meal_entry.dart';
 import 'package:app_macros/features/diary/domain/burn_providers.dart';
 import 'package:app_macros/features/diary/domain/diary_providers.dart';
 import 'package:app_macros/features/diary/presentation/diary_screen.dart';
+import 'package:app_macros/features/garmin/data/garmin_personal_api_service.dart';
+import 'package:app_macros/features/garmin/domain/garmin_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/fake_burn_repository.dart';
+import '../../helpers/fake_garmin_service.dart';
 import '../../helpers/fake_meal_log_repository.dart';
 
 /// Tarea 4.7-E: pantalla del diario (widget) con el repo fake inyectado.
@@ -52,6 +55,7 @@ void main() {
     FakeMealLogRepository repository,
     DateTime date, {
     FakeBurnRepository? burnRepository,
+    FakeGarminPersonalApiService? garmin,
   }) {
     return ProviderScope(
       overrides: [
@@ -61,6 +65,10 @@ void main() {
         // widget tests. Usamos el fake (sin gastadas por defecto).
         burnLogRepositoryProvider
             .overrideWithValue(burnRepository ?? burnRepo),
+        // Sin clave de Garmin por defecto (evita FlutterSecureStorage real).
+        garminStatusProvider.overrideWith((ref) async => garmin?.hasKey ?? false),
+        if (garmin != null)
+          garminPersonalApiServiceProvider.overrideWithValue(garmin),
       ],
       child: const MaterialApp(
         home: Scaffold(
@@ -271,7 +279,7 @@ void main() {
     // 2000 − round(165) + 0 = 1835 kcal restantes (sin gastadas no cambia).
     expect(find.text('1835 kcal restantes'), findsOneWidget);
     // La tarjeta de resumen muestra el gasto integrado (0 sin registro).
-    expect(find.text('Calorías gastadas: 0 kcal'), findsOneWidget);
+    expect(find.text('Calorías activas: 0 kcal'), findsOneWidget);
   });
 
   testWidgets('con 400 gastadas: restantes sube y la tarjeta muestra el gasto',
@@ -302,8 +310,8 @@ void main() {
     // 2000 − round(165) + 400 = 2235 kcal restantes.
     expect(find.text('2235 kcal restantes'), findsOneWidget);
     // La tarjeta de resumen integra el gasto del día.
-    expect(find.text('Calorías gastadas: 400 kcal'), findsOneWidget);
-    expect(find.text('Calorías gastadas: 0 kcal'), findsNothing);
+    expect(find.text('Calorías activas: 400 kcal'), findsOneWidget);
+    expect(find.text('Calorías activas: 0 kcal'), findsNothing);
   });
 
   testWidgets('las gastadas evitan el "de más" (consumidas > meta, D8)',
@@ -359,7 +367,7 @@ void main() {
     await tester.pumpWidget(buildScreen(repo, today));
     await tester.pumpAndSettle();
 
-    expect(find.text('Calorías gastadas: 0 kcal'), findsOneWidget);
+    expect(find.text('Calorías activas: 0 kcal'), findsOneWidget);
 
     // Abrir el diálogo desde el icono de edición de la tarjeta de resumen.
     await tester.tap(find.byTooltip('Editar gasto'));
@@ -378,8 +386,8 @@ void main() {
 
     // Tras el invalidate, la tarjeta muestra 450 kcal y el balance se
     // actualiza: 2000 − round(165) + 450 = 2285 kcal restantes.
-    expect(find.text('Calorías gastadas: 450 kcal'), findsOneWidget);
-    expect(find.text('Calorías gastadas: 0 kcal'), findsNothing);
+    expect(find.text('Calorías activas: 450 kcal'), findsOneWidget);
+    expect(find.text('Calorías activas: 0 kcal'), findsNothing);
     expect(find.text('2285 kcal restantes'), findsOneWidget);
   });
 
@@ -398,7 +406,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // La tarjeta muestra 400 kcal y el icono Editar abre el diálogo.
-    expect(find.text('Calorías gastadas: 400 kcal'), findsOneWidget);
+    expect(find.text('Calorías activas: 400 kcal'), findsOneWidget);
     await tester.tap(find.byTooltip('Editar gasto'));
     await tester.pumpAndSettle();
 
@@ -421,7 +429,7 @@ void main() {
 
     await tester.pumpWidget(buildScreen(repo, today));
     await tester.pumpAndSettle();
-    expect(find.text('Calorías gastadas: 400 kcal'), findsOneWidget);
+    expect(find.text('Calorías activas: 400 kcal'), findsOneWidget);
 
     // Icono Eliminar de la tarjeta de resumen.
     await tester.tap(find.byTooltip('Eliminar gasto'));
@@ -434,8 +442,8 @@ void main() {
 
     // El repo borró para la fecha y la tarjeta vuelve a 0 gastadas.
     expect(burnRepo.deleteCount, 1);
-    expect(find.text('Calorías gastadas: 0 kcal'), findsOneWidget);
-    expect(find.text('Calorías gastadas: 400 kcal'), findsNothing);
+    expect(find.text('Calorías activas: 0 kcal'), findsOneWidget);
+    expect(find.text('Calorías activas: 400 kcal'), findsNothing);
   });
 
   testWidgets('validación: 450,5 y 15000 muestran error y NO guardan',
@@ -468,6 +476,60 @@ void main() {
 
     expect(find.text('Debe estar entre 0 y 10000 kcal'), findsOneWidget);
     expect(burnRepo.upsertCount, 0);
+  });
+
+  testWidgets('sin clave de Garmin no se muestra el botón de sincronizar',
+      (tester) async {
+    _setTallViewport(tester);
+    await tester.pumpWidget(buildScreen(repo, today));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Sincronizar con Garmin'), findsNothing);
+  });
+
+  testWidgets('sincronizar con Garmin trae las calorías activas del día',
+      (tester) async {
+    _setTallViewport(tester);
+    final garmin = FakeGarminPersonalApiService()
+      ..hasKey = true
+      ..syncResult = const GarminCaloriesSyncResult(
+        imported: 7,
+        skipped: 0,
+        failed: 0,
+      );
+    garmin.onSync = () async {
+      await burnRepo.upsertGarmin(caloriesKcal: 520, date: today);
+    };
+
+    await tester.pumpWidget(buildScreen(repo, today, garmin: garmin));
+    await tester.pumpAndSettle();
+    expect(find.text('Calorías activas: 0 kcal'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Sincronizar con Garmin'));
+    await tester.pumpAndSettle();
+
+    expect(garmin.syncCount, 1);
+    expect(find.text('Calorías activas: 520 kcal · Garmin'), findsOneWidget);
+    expect(
+      find.text('Calorías activas actualizadas desde Garmin'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('error al sincronizar con Garmin muestra el mensaje',
+      (tester) async {
+    _setTallViewport(tester);
+    final garmin = FakeGarminPersonalApiService()
+      ..hasKey = true
+      ..failSync = true;
+
+    await tester.pumpWidget(buildScreen(repo, today, garmin: garmin));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Sincronizar con Garmin'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No se pudo contactar a Garmin.'), findsOneWidget);
   });
 }
 
