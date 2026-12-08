@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Permisos para OCR y Barcode Scanner (Fase 3) -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
@@ -7,11 +8,10 @@
     <application
         android:label="app_macros"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher"
-        android:usesCleartextTraffic="true">
-        <!-- usesCleartextTraffic: Supabase LOCAL corre en HTTP sin TLS (dev).
-             Vía A: Wi-Fi (http://IP-LAN:54321) · Vía B: adb reverse (http://127.0.0.1:54321).
-             TODO: cuando la app apunte a Supabase Cloud (HTTPS), quitar este atributo. -->
+        android:icon="@mipmap/ic_launcher">
+        <!-- Supabase Cloud va por HTTPS: sin tráfico en claro en release.
+             El build debug lo permite (src/debug/AndroidManifest.xml) para
+             desarrollar contra el Supabase local en HTTP. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"

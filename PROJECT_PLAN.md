@@ -1138,3 +1138,12 @@ Leyenda: ⬜ no iniciado · 🟡 en curso/bloqueado · ⛔ bloqueado externament
 - **UI:** ruta `/garmin` y tile «Garmin · Calorías activas del día» en Ajustes → Datos. En el Diario, la fila pasa a «Calorías activas: N kcal» (con «· Garmin» si viene de Garmin) y hay un botón «Sincronizar con Garmin» si la clave está guardada. El diálogo manual aclara «Solo actividad, sin el metabolismo basal».
 - **Verificación:** `flutter analyze` 0 errores. **258/258 tests verdes**: −37 de peso eliminados; +6 de parseo de Garmin y +3 de sincronización en el diario.
 - **Pendiente:** aplicar las 3 migraciones (`supabase migration up --local`), APK nuevo y probar la sincronización con la clave real.
+
+### 8.21 Migración a Supabase Cloud (2026-12-02)
+- La app ya **no depende del PC ni de Docker**: apunta por defecto a Supabase Cloud (proyecto `app-macros`, ref `uxkgvfwitbgieoasoalo`, us-east-2, Postgres 17). `api_config.dart` trae URL y *publishable key* como `defaultValue` (la key es pública por diseño; RLS protege los datos). La *secret/service_role key* nunca va en el cliente.
+- Esquema subido con `supabase link` + `supabase db push` (8 migraciones). Fix necesario: en la nube no existe `uuid_generate_v4()` en el search_path → `init_schema` y `add_burn_logs` usan `gen_random_uuid()`.
+- Datos copiados del local a la nube (usuario con la misma contraseña, perfil, daily_targets; `foods` desde el seed).
+- Android: `INTERNET` añadido al manifiesto principal (faltaba para release); `usesCleartextTraffic` solo en el manifiesto **debug** (para seguir desarrollando contra el Supabase local por HTTP).
+- Release: R8 fallaba por clases de ML Kit de otros alfabetos → `android/app/proguard-rules.pro` con `-dontwarn` y enlazado en `build.gradle.kts`. Release sigue firmado con claves debug (uso personal, D10).
+- Desarrollo local opcional: `--dart-define=SUPABASE_URL=http://10.0.2.2:54321 --dart-define=SUPABASE_ANON_KEY=<anon local>`.
+- Pendiente: probar en el teléfono (login + Objetivos: actividad, % de grasa y objetivo) y validar la sincronización Garmin con la key real.

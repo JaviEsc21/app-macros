@@ -5,7 +5,7 @@
 -- Garmin reabra (Vívosmart 5) — el webhook NO se implementa todavía.
 -- ============================================================
 CREATE TABLE public.burn_logs (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
     logged_date DATE NOT NULL DEFAULT CURRENT_DATE,
     calories_kcal INTEGER NOT NULL CHECK (calories_kcal BETWEEN 0 AND 10000),

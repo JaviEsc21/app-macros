@@ -53,7 +53,7 @@ CREATE TRIGGER update_profiles_updated_at
 -- 2. FOODS (catálogo maestro: personal + caché Open Food Facts + OCR)
 -- ============================================================
 CREATE TABLE public.foods (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
         -- NULL = alimento de origen global (caché Open Food Facts compartible)
     source TEXT NOT NULL CHECK (source IN ('user', 'openfoodfacts', 'ocr')),
@@ -82,7 +82,7 @@ CREATE INDEX idx_foods_name_search ON foods USING gin(to_tsvector('spanish', nam
 -- 3. DISHES (platillos/recetas privados del usuario)
 -- ============================================================
 CREATE TABLE public.dishes (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
     name TEXT NOT NULL,
     description TEXT,
@@ -108,7 +108,7 @@ CREATE INDEX idx_dishes_user_id ON dishes(user_id);
 -- 4. DISH_INGREDIENTS (unión platillo↔alimento con cantidad)
 -- ============================================================
 CREATE TABLE public.dish_ingredients (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     dish_id UUID NOT NULL REFERENCES dishes(id) ON DELETE CASCADE,
     food_id UUID NOT NULL REFERENCES foods(id) ON DELETE RESTRICT,
         -- RESTRICT: no permitir borrar un alimento usado en platillos.
@@ -134,7 +134,7 @@ CREATE INDEX idx_dish_ingredients_food_id ON dish_ingredients(food_id);
 -- 5. MEAL_LOGS (diario alimentario diario)
 -- ============================================================
 CREATE TABLE public.meal_logs (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
     dish_id UUID REFERENCES dishes(id) ON DELETE SET NULL, -- NULL = alimento directo
     food_id UUID REFERENCES foods(id) ON DELETE SET NULL,  -- NULL = platillo
@@ -162,7 +162,7 @@ CREATE INDEX idx_meal_logs_food_id ON meal_logs(food_id);
 -- 6. WEIGHT_LOGS (peso: manual + sincronizado desde Garmin)
 -- ============================================================
 CREATE TABLE public.weight_logs (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
     weight_kg NUMERIC(5,2) NOT NULL CHECK (weight_kg BETWEEN 20 AND 300),
     source TEXT NOT NULL CHECK (source IN ('garmin', 'manual')),
@@ -195,7 +195,7 @@ CREATE TABLE public.daily_targets (
 -- 8. GARMIN_SYNC_LOG (auditoría de webhooks — decisión D5)
 -- ============================================================
 CREATE TABLE public.garmin_sync_log (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
     summary_type TEXT NOT NULL,          -- v1: 'body_weight'. Futuro: steps/sleep/hr
     payload JSONB NOT NULL,              -- payload crudo para debug/reprocesado
