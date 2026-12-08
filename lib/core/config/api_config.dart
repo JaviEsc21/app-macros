@@ -1,27 +1,36 @@
 /// Configuración de API keys y credenciales.
 ///
-/// IMPORTANTE: En producción, estas claves deberían estar en variables
-/// de entorno o un servicio seguro. Para uso personal/local está bien.
+/// Los secretos NO viven en el código: se inyectan al compilar desde
+/// `secrets.json` (ignorado por git; plantilla en `secrets.example.json`):
+///   flutter run --dart-define-from-file=secrets.json
+///   flutter build apk --release --dart-define-from-file=secrets.json
 class ApiConfig {
   ApiConfig._();
 
   // ─── Supabase ───
-  // URL y anon key parametrizables por build para probar en dispositivo físico
-  // SIN editar código: `flutter build apk --dart-define=SUPABASE_URL=http://<IP>:54321`.
-  // Default: emulador Android (10.0.2.2 = localhost del host visto desde el emulador).
+  // Por defecto: Supabase Cloud (proyecto app-macros, HTTPS). La publishable
+  // key es pública por diseño (va en el cliente; RLS protege los datos).
+  // Para desarrollar contra el Supabase LOCAL (Docker):
+  //   --dart-define=SUPABASE_URL=http://10.0.2.2:54321  (emulador)
+  //   --dart-define=SUPABASE_ANON_KEY=<anon key local de `supabase status`>
   static const supabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',
-    defaultValue: 'http://10.0.2.2:54321',
+    defaultValue: 'https://uxkgvfwitbgieoasoalo.supabase.co',
   );
   static const supabaseAnonKey = String.fromEnvironment(
     'SUPABASE_ANON_KEY',
-    defaultValue:
-        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0',
+    defaultValue: 'sb_publishable_1arSxUJrIq37kyNRsndAJA_kCVMqKv4',
   );
 
   // ─── FatSecret Platform (OAuth 2.0) ───
-  static const fatSecretClientId = 'REMOVIDO';
-  static const fatSecretClientSecret = 'REMOVIDO';
+  // Sin estas claves la búsqueda funciona igual, pero sin resultados de
+  // FatSecret (solo alimentos propios y del catálogo).
+  static const fatSecretClientId = String.fromEnvironment('FATSECRET_CLIENT_ID');
+  static const fatSecretClientSecret =
+      String.fromEnvironment('FATSECRET_CLIENT_SECRET');
+
+  static bool get hasFatSecret =>
+      fatSecretClientId.isNotEmpty && fatSecretClientSecret.isNotEmpty;
 
   // ─── Garmin Health (Fase 5 — OAuth 2.0 + PKCE) ───
   // Decreto del dictamen 1: Garmin retiró OAuth 1.0a → usamos OAuth 2.0 + PKCE.

@@ -39,8 +39,11 @@ Future<void> main() async {
 final supabase = Supabase.instance.client;
 
 /// Acceso global al cliente FatSecret.
-/// Usa OAuth 2.0 client_credentials para autenticación.
-final fatSecret = FatSecretClient(
-  clientId: ApiConfig.fatSecretClientId,
-  clientSecret: ApiConfig.fatSecretClientSecret,
-);
+/// Usa OAuth 2.0 client_credentials para autenticación. `null` si se compiló
+/// sin las claves (ver `secrets.example.json`).
+final FatSecretClient? fatSecret = ApiConfig.hasFatSecret
+    ? FatSecretClient(
+        clientId: ApiConfig.fatSecretClientId,
+        clientSecret: ApiConfig.fatSecretClientSecret,
+      )
+    : null;

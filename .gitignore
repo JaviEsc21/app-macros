@@ -46,3 +46,14 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Secretos (claves de APIs): nunca a git. Plantilla: secrets.example.json
+secrets.json
+.env
+.env.*
+*.jks
+*.keystore
+key.properties
+
+# Repo aparte (no forma parte de app-macros)
+cleanyourtv/

@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart' as http_test;
 
-import 'package:app_macros/core/config/api_config.dart';
 import 'package:app_macros/core/models/food.dart';
 import 'package:app_macros/features/scanner/data/fatsecret_client.dart';
 
@@ -50,8 +49,8 @@ void main() {
       });
 
       final client = FatSecretClient(
-        clientId: ApiConfig.fatSecretClientId,
-        clientSecret: ApiConfig.fatSecretClientSecret,
+        clientId: 'test-client-id',
+        clientSecret: 'test-client-secret',
         httpClient: mockClient,
       );
 
