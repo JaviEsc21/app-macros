@@ -1,72 +1,78 @@
 # App Macros
 
-Aplicación de **conteo de macros y control de peso** (uso personal, gratuita).
+**Contador de calorías y macros en español, gratuito y de código abierto.**
+*A free, open-source, Spanish-first calorie and macro tracker (Flutter + Supabase).*
 
-Interfaz 100% en español. Permite registrar lo que comes (onboarding calcula tus metas diarias de proteína, grasa y carbohidratos), escanear productos con el código de barras o con OCR de etiquetas, armar platillos, llevar el registro de peso y visualizar el progreso en un dashboard.
+Registra lo que comes, escanea etiquetas nutricionales y códigos de barras, y sigue metas diarias calculadas con fórmulas transparentes, incluido el cálculo sobre **masa magra** para personas con un % de grasa alto.
 
-## Funcionalidades
+> **English summary:** App Macros calculates daily calorie and macro targets (Mifflin-St Jeor, or Katch-McArdle on lean body mass when body fat % is known), logs meals by day, reads Mexican/Spanish nutrition labels with on-device OCR, scans barcodes via Open Food Facts, and imports daily active calories from Garmin for comparison. The UI is in Spanish. MIT licensed.
 
-- **Onboarding**: metas de proteína y grasa en g/kg de peso corporal; los carbohidratos se calculan como saldo de calorías. Los objetivos se pueden re-editar desde Ajustes → Objetivos.
-- **Diario**: comidas con fecha, cantidad y momento (desayuno/almuerzo/comida/cena/snack). Resumen del día con calorías, macros y saldo (meta − ingeridas + gastadas).
-- **Alimentos**: búsqueda por nombre, código de barras (Open Food Facts con caché local), OCR de etiquetas (Google ML Kit, en el dispositivo), FatSecret y **alimentos propios** (crear, editar y eliminar desde el detalle).
-- **Platillos**: combinaciones de alimentos reutilizables.
-- **Peso**: registro manual con gráfica de 30 días. Preparado para sincronización Garmin (pausa externa, ver sección "Estado").
-- **Calorías gastadas**: registro manual diario (validado entre 0 y 10000 kcal), pensado para integrar Garmin/Vívosmart 5 cuando el programa lo permita.
-- **Dashboard**: resumen del día, progreso de macros y tendencia de peso.
-- **Ajustes**: perfil, objetivos, **tema** (claro/oscuro/sistema, persistente) y **exportar datos** a 3 archivos CSV compatibles con Excel es-MX (comidas, peso y gasto) compartibles desde el sistema.
+## Qué hace
 
-## Estado del proyecto
+- **Metas diarias transparentes**: BMR → gasto total (TDEE) → ajuste en % según el objetivo → macros. La pantalla muestra todo el desglose y avisa si la meta queda por debajo del metabolismo basal.
+- **Cálculo sobre masa magra**: con el % de grasa usa Katch-McArdle y aplica los g/kg de proteína y grasa sobre la masa magra, para que no salgan inflados con un peso alto.
+- **Diario** por día y comida (desayuno, comida, cena, snack). Cada registro guarda sus macros, así que editar un alimento no cambia el historial.
+- **Escáner**:
+  - **Código de barras** → Open Food Facts (con caché).
+  - **Etiqueta nutricional (OCR en el dispositivo)** → lee etiquetas en español y normaliza todo a "por 100 g".
+- **Búsqueda de alimentos**: alimentos propios, catálogo precargado y FatSecret (opcional).
+- **Platillos**: recetas con ingredientes y macros por ración.
+- **Garmin**: importa las **calorías activas** del día solo para comparar; no se suman a la meta, para no "comerse" el ejercicio.
+- **Exportar a CSV** (compatible con Excel en español) y tema claro/oscuro.
 
-- **Suite de tests**: 255/255 verdes. `flutter analyze --fatal-infos` sin errores (las 15 infos restantes son baseline ajeno: archivos preexistentes con `prefer_initializing_formals`, `use_build_context_synchronously`, etc.).
-- **Fase 5 — Garmin Health en pausa externa (2026-08-30)**: Garmin suspendió su programa de desarrolladores; el peso y las calorías gastadas se registran manualmente. La arquitectura de datos (tablas, migraciones, Edge Function) está lista para reanudar la integración.
-- Plan de proyecto y registro de decisiones: [PROJECT_PLAN.md](PROJECT_PLAN.md).
+Explicación completa del funcionamiento: [docs/contexto_app.md](docs/contexto_app.md). Fórmulas y un ejemplo: [docs/calculo_de_macros.md](docs/calculo_de_macros.md).
 
-## Stack técnico
+## Stack
 
 | Capa | Tecnología |
 |---|---|
-| Cliente | Flutter (Dart SDK ^3.13) |
-| Estado | Riverpod 2 (StateNotifier + providers) |
-| Navegación | go_router |
-| Backend | Supabase (Auth + PostgreSQL + RLS) |
-| OCR | google_mlkit_text_recognition (on-device) |
-| Código de barras | mobile_scanner |
-| APIs de alimentos | Open Food Facts, FatSecret |
-| Gráficas | fl_chart |
-| Datos | Supabase PostgreSQL como Single Source of Truth (con cachés locales para escaneo) |
+| App | Flutter (Dart), Riverpod, go_router |
+| Datos y cuentas | Supabase (Auth + PostgreSQL con Row Level Security) |
+| OCR | Google ML Kit (en el dispositivo) |
+| Código de barras | mobile_scanner + Open Food Facts |
+| Búsqueda extra | FatSecret Platform API (opcional) |
 
-## Requisitos
+## Cómo usarla con tu propio Supabase
 
-- Flutter SDK (canal estable, Dart ^3.13)
-- Docker (para el emulador local de Supabase)
-- Supabase CLI
-- Un emulador/dispositivo Android para el escáner (cámara)
-
-## Configuración
-
-1. `flutter pub get`
-2. Variables de entorno / configuración en `lib/core/config/api_config.dart`:
-   - `supabaseUrl` y `supabaseAnonKey`
-   - credenciales de FatSecret (`clientId`/`clientSecret`)
-   > **Nota (H4)**: el `apiSecret` de FatSecret viaja en el cliente. Aceptado por decisión D10 (uso personal, repo privado) — solo habría que moverlo a variables de entorno con build de staging si algún día se publicara el repositorio.
-3. Emulador local de Supabase:
+1. Instala Flutter (canal estable) y la [Supabase CLI](https://supabase.com/docs/guides/cli).
+2. Clona el repo e instala las dependencias:
    ```sh
-   supabase start
-   flutter run
+   flutter pub get
    ```
-   - En emulador Android, apuntar a `http://10.0.2.2:54321` (el `localhost` del emulador no es el del equipo).
-4. Migraciones de base de datos en `supabase/migrations/` (se aplican con `supabase db reset` si partes de cero).
+3. Crea un proyecto gratuito en [supabase.com](https://supabase.com) y sube el esquema:
+   ```sh
+   supabase link --project-ref <tu-project-ref>
+   supabase db push
+   ```
+4. Copia `secrets.example.json` a `secrets.json` (está en `.gitignore`) y, si quieres resultados de FatSecret, pon tus claves. Sin ellas la app funciona igual.
+5. Compila apuntando a tu proyecto:
+   ```sh
+   flutter run --dart-define-from-file=secrets.json \
+     --dart-define=SUPABASE_URL=https://<tu-project-ref>.supabase.co \
+     --dart-define=SUPABASE_ANON_KEY=<tu-publishable-key>
+   ```
+
+Para desarrollar en local con Docker: `supabase start` y usa `http://10.0.2.2:54321` como `SUPABASE_URL` en el emulador de Android.
+
+> **Seguridad:** la *publishable key* de Supabase es pública por diseño; los datos de cada usuario los protegen las políticas RLS. Nunca pongas la *secret/service_role key* en la app.
 
 ## Tests
 
 ```sh
-flutter test                 # suite completa
-flutter analyze --fatal-infos # análisis estricto (0 errores)
+flutter test
+flutter analyze
 ```
 
-## Estructura
+La integración continua (GitHub Actions) corre el análisis y los tests en cada push y pull request.
 
-- `lib/features/` — funcionalidades por dominio (diary, scanner, foods, dishes, weight, home, settings, auth, onboarding…)
-- `lib/core/` — modelo, tema y utilidades
-- `supabase/migrations/` — esquema SQL versionado
-- `test/` — tests por feature
+## Contribuir
+
+Los issues y pull requests son bienvenidos, sobre todo para:
+
+- más formatos de etiquetas nutricionales en el OCR,
+- traducción al inglés,
+- soporte de iOS.
+
+## Licencia
+
+[MIT](LICENSE)
