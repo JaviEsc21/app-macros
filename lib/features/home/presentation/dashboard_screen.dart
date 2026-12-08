@@ -11,6 +11,7 @@ import '../../diary/domain/diary_providers.dart';
 import '../../diary/presentation/meal_type_helper.dart';
 import '../../diary/presentation/widgets/add_food_button.dart';
 import '../../diary/presentation/add_entry_sheet.dart';
+import '../../settings/domain/profile_providers.dart';
 
 /// Pantalla de inicio (dashboard): resumen del día (anillo de calorías y
 /// macros) y acciones rápidas, conectada a datos reales de Supabase a través
@@ -55,7 +56,12 @@ class DashboardScreen extends ConsumerWidget {
               // ─── Header ───
               // La línea de fecha usa `selectedDate` (compartida con el
               // diario); solo el saludo temporal usa `DateTime.now()`.
-              _GreetingHeader(userName: 'Usuario', date: selectedDate),
+              _GreetingHeader(
+                userName: _firstName(
+                  ref.watch(userProfileProvider).valueOrNull?.fullName,
+                ),
+                date: selectedDate,
+              ),
               const SizedBox(height: 24),
 
               // ─── Resumen del día (depende de datos del diario) ───
@@ -283,9 +289,17 @@ class DashboardScreen extends ConsumerWidget {
 // Greeting Header
 // ═══════════════════════════════════════════════════════
 
+/// Primer nombre de `full_name` ("Ana López" → "Ana").
+String _firstName(String? fullName) {
+  final trimmed = fullName?.trim() ?? '';
+  if (trimmed.isEmpty) return '';
+  return trimmed.split(RegExp(r'\s+')).first;
+}
+
 class _GreetingHeader extends StatelessWidget {
   const _GreetingHeader({required this.userName, required this.date});
 
+  /// Nombre de pila; vacío si el perfil no tiene nombre (o aún carga).
   final String userName;
 
   /// Fecha seleccionada en el diario. El dashboard muestra los datos de este
@@ -316,7 +330,7 @@ class _GreetingHeader extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '$_greeting, $userName 👋',
+              userName.isEmpty ? '$_greeting 👋' : '$_greeting, $userName 👋',
               style: theme.textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.bold,
               ),

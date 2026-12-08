@@ -54,6 +54,36 @@ void main() {
     expect(find.textContaining('165.0'), findsOneWidget);
   });
 
+  testWidgets(
+      'perfil ya cargado antes de abrir (caso real desde el dashboard) '
+      'muestra los datos del usuario, no los defaults', (tester) async {
+    _setTallViewport(tester);
+    profileRepo.profile = profile().copyWith(
+      weightKg: 95.0,
+      heightCm: 175.0,
+      bodyFatPct: 30.0,
+    );
+    final container = ProviderContainer(overrides: [
+      profileRepositoryProvider.overrideWithValue(profileRepo),
+      mealLogRepositoryProvider.overrideWithValue(mealRepo),
+    ]);
+    addTearDown(container.dispose);
+    // Precarga el perfil (como hace el dashboard) y lo mantiene vivo.
+    container.listen(targetsEditDataProvider, (_, _) {});
+    await container.read(targetsEditDataProvider.future);
+
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: const MaterialApp(home: TargetsEditScreen()),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('95.0'), findsOneWidget);
+    expect(find.text('175.0'), findsOneWidget);
+    expect(find.text('30.0'), findsOneWidget);
+    expect(find.text('70.0'), findsNothing);
+  });
+
   testWidgets('sin registro de peso muestra el hint y default 70', (
     tester,
   ) async {

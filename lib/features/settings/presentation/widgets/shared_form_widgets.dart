@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/models/user_profile.dart';
+import '../../../../core/utils/birth_date_input.dart';
 
 /// Campo numérico con soporte de coma decimal y doc de rango.
 /// Copiado de `_NumberField` del onboarding (hecho público para reuso).
@@ -200,15 +201,8 @@ class SexBirthDateField extends StatelessWidget {
         const SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: () async {
-            final now = DateTime.now();
-            final picked = await showDatePicker(
-              context: context,
-              initialDate: birthDate ??
-                  DateTime(now.year - 25, now.month, now.day),
-              firstDate: DateTime(1920),
-              lastDate: DateTime(now.year - 18, now.month, now.day),
-              locale: const Locale('es', 'MX'),
-            );
+            final picked =
+                await showBirthDateDialog(context, initialDate: birthDate);
             if (picked != null) {
               onBirthDateChanged(picked);
             }
@@ -216,7 +210,7 @@ class SexBirthDateField extends StatelessWidget {
           icon: const Icon(Icons.calendar_today_rounded),
           label: Text(
             birthDate != null
-                ? '${birthDate!.day}/${birthDate!.month}/${birthDate!.year} (${birthDate!.ageYears} años)'
+                ? '${formatDdMmYyyy(birthDate!)} (${birthDate!.ageYears} años)'
                 : 'Seleccionar fecha',
           ),
           style: OutlinedButton.styleFrom(

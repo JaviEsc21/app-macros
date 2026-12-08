@@ -17,7 +17,7 @@ final targetsEditProvider =
     StateNotifierProvider.autoDispose<TargetsEditNotifier, TargetsEditState>((
       ref,
     ) {
-      return TargetsEditNotifier(
+      final notifier = TargetsEditNotifier(
         const TargetsEditState(
           weightKg: 70.0,
           heightCm: 170.0,
@@ -26,7 +26,30 @@ final targetsEditProvider =
           macroSplit: MacroSplit.defaultSplit(),
         ),
       );
+      // Si el perfil ya estaba en memoria (lo normal: el dashboard lo cargó),
+      // `ref.listen` de la pantalla no se dispara porque el valor no cambia;
+      // hay que sembrar el estado aquí o el formulario muestra los defaults.
+      final data = ref.read(targetsEditDataProvider).valueOrNull;
+      if (data != null) _loadTargets(notifier, data.profile, data.weightKg);
+      return notifier;
     });
+
+void _loadTargets(
+  TargetsEditNotifier notifier,
+  UserProfile profile,
+  double? weightKg,
+) {
+  notifier.load(
+    weightKg: weightKg ?? 70.0,
+    heightCm: profile.heightCm,
+    activityLevel: profile.activityLevel,
+    goal: profile.goal,
+    macroSplit: profile.macroSplit,
+    targetWeightKg: profile.targetWeightKg,
+    bodyFatPct: profile.bodyFatPct,
+    calorieAdjustmentPct: profile.calorieAdjustmentPct,
+  );
+}
 
 class TargetsEditScreen extends ConsumerWidget {
   const TargetsEditScreen({super.key});
@@ -46,19 +69,11 @@ class TargetsEditScreen extends ConsumerWidget {
       final data = next.valueOrNull;
       if (data == null) return;
       if (ref.read(targetsEditProvider).dirty) return;
-      final profile = data.profile;
-      ref
-          .read(targetsEditProvider.notifier)
-          .load(
-            weightKg: data.weightKg ?? 70.0,
-            heightCm: profile.heightCm,
-            activityLevel: profile.activityLevel,
-            goal: profile.goal,
-            macroSplit: profile.macroSplit,
-            targetWeightKg: profile.targetWeightKg,
-            bodyFatPct: profile.bodyFatPct,
-            calorieAdjustmentPct: profile.calorieAdjustmentPct,
-          );
+      _loadTargets(
+        ref.read(targetsEditProvider.notifier),
+        data.profile,
+        data.weightKg,
+      );
     });
 
     return Scaffold(

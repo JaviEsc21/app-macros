@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../main.dart';
 import '../../../core/models/user_profile.dart';
+import '../../../core/utils/birth_date_input.dart';
 import '../../../core/services/mifflin_st_jeor.dart';
 import '../../../router.dart';
 
@@ -414,14 +415,9 @@ class _StepGenderBirthDate extends ConsumerWidget {
           const SizedBox(height: 12),
           OutlinedButton.icon(
             onPressed: () async {
-              final now = DateTime.now();
-              final picked = await showDatePicker(
-                context: context,
-                initialDate: state.birthDate ??
-                    DateTime(now.year - 25, now.month, now.day),
-                firstDate: DateTime(1920),
-                lastDate: DateTime(now.year - 18, now.month, now.day),
-                locale: const Locale('es', 'MX'),
+              final picked = await showBirthDateDialog(
+                context,
+                initialDate: state.birthDate,
               );
               if (picked != null) {
                 ref
@@ -432,7 +428,7 @@ class _StepGenderBirthDate extends ConsumerWidget {
             icon: const Icon(Icons.calendar_today_rounded),
             label: Text(
               state.birthDate != null
-                  ? '${state.birthDate!.day}/${state.birthDate!.month}/${state.birthDate!.year} (${state.age} años)'
+                  ? '${formatDdMmYyyy(state.birthDate!)} (${state.age} años)'
                   : 'Seleccionar fecha',
             ),
             style: OutlinedButton.styleFrom(

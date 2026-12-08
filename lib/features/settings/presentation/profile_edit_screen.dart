@@ -14,11 +14,21 @@ import 'widgets/shared_form_widgets.dart';
 final profileEditProvider =
     StateNotifierProvider.autoDispose<ProfileEditNotifier, ProfileEditState>(
         (ref) {
-  return ProfileEditNotifier(const ProfileEditState(
+  final notifier = ProfileEditNotifier(const ProfileEditState(
     fullName: '',
     sex: Sex.male,
     birthDate: null,
   ));
+  // Perfil ya en memoria → `ref.listen` no se dispara: sembrar aquí.
+  final profile = ref.read(userProfileProvider).valueOrNull;
+  if (profile != null) {
+    notifier.load(
+      fullName: profile.fullName ?? '',
+      sex: profile.sex,
+      birthDate: profile.birthDate,
+    );
+  }
+  return notifier;
 });
 
 class ProfileEditScreen extends ConsumerWidget {
